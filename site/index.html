@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cracked Code: the fast coding agent for local models</title>
-<meta name="description" content="A small, fast coding agent for your terminal, built for Qwen3.8 Flash-Next on Strata. Same score as Claude Code and Qwen Code, in half the time, with 8–10× fewer tokens.">
+<meta name="description" content="A small, fast coding agent for your terminal, built for Qwen3.8 Flash-Next on Strata. Same score as Claude Code and Qwen Code, in half the time, with 6–10× fewer tokens.">
 <meta name="theme-color" content="#06090a">
 <meta property="og:title" content="Cracked Code">
 <meta property="og:description" content="The fast coding agent for local models. Same score, half the wait.">
@@ -68,8 +68,8 @@
 
   <!-- STATS -->
   <section class="stats wrap" aria-label="Key numbers">
-    <div class="stat"><b>2.04×</b><span>faster than Qwen Code<br>on Qwen3.8, same tasks</span></div>
-    <div class="stat"><b>8–10×</b><span>fewer tokens than<br>Claude Code &amp; Qwen Code</span></div>
+    <div class="stat"><b>2.63×</b><span>faster than Qwen Code<br>on Qwen3.8, same tasks</span></div>
+    <div class="stat"><b>6–10×</b><span>fewer tokens than<br>Claude Code &amp; Qwen Code</span></div>
     <div class="stat"><b>68/68</b><span>checks passed, every run,<br>on 3 different models</span></div>
     <div class="stat"><b>~1.1k</b><span>tokens of fixed prompt.<br>Two small dependencies.</span></div>
   </section>
@@ -87,12 +87,12 @@
         <button type="button" data-set="ds" aria-pressed="false">DeepSeek V4.1 Flash · cloud</button>
       </div>
       <div class="chart" id="chart">
-        <div class="bar win"><span class="who">Cracked Code</span><span class="track"><span class="fill" style="--w:49%"></span></span><span class="t">404 s</span><span class="tok">174k tok</span></div>
+        <div class="bar win"><span class="who">Cracked Code</span><span class="track"><span class="fill" style="--w:38%"></span></span><span class="t">314 s</span><span class="tok">250k tok</span></div>
         <div class="bar"><span class="who">Claude Code</span><span class="track"><span class="fill" style="--w:72%"></span></span><span class="t">592 s</span><span class="tok">1.43M tok</span></div>
         <div class="bar"><span class="who">Qwen Code</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="t">825 s</span><span class="tok">1.74M tok</span></div>
       </div>
-      <p class="callout" id="callout" aria-live="polite"><b>2.04× faster</b> than Qwen Code, <b>1.47×</b> faster than Claude Code.</p>
-      <p class="note">Wall time for the whole suite, median of 3 runs, 2026-11-07. Local runs on one RTX 5070 Ti (16 GB).</p>
+      <p class="callout" id="callout" aria-live="polite"><b>2.63× faster</b> than Qwen Code, <b>1.89×</b> faster than Claude Code.</p>
+      <p class="note">Wall time for the whole suite, median of 3 runs. Local runs on one RTX 5070 Ti (16 GB). Cracked on Qwen3.8 re-measured 2026-11-28 (v0.1.0, DFlash2 drafter); the rest 2026-11-07 (MTP drafter, about 7% slower decode).</p>
     </div>
   </section>
 
@@ -102,9 +102,9 @@
     <h2>Small on purpose. Every part earns its place.</h2>
     <div class="bento">
       <article class="card big">
-        <div class="mini" role="img" aria-label="Tokens used for the whole suite on Qwen3.8: Cracked Code 174 thousand, Claude Code 1.43 million, Qwen Code 1.74 million.">
+        <div class="mini" role="img" aria-label="Tokens used for the whole suite on Qwen3.8: Cracked Code 250 thousand, Claude Code 1.43 million, Qwen Code 1.74 million.">
           <p class="minitit">Tokens for the whole suite · Qwen3.8</p>
-          <div class="mrow win"><span>Cracked Code</span><i style="--w:10%"></i><b>174k</b></div>
+          <div class="mrow win"><span>Cracked Code</span><i style="--w:14%"></i><b>250k</b></div>
           <div class="mrow"><span>Claude Code</span><i style="--w:82%"></i><b>1.43M</b></div>
           <div class="mrow"><span>Qwen Code</span><i style="--w:100%"></i><b>1.74M</b></div>
         </div>
