@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-11-28)
 
 - **Auto checklist is on by default.** On the benchmark suite it took the same median time as off, varied less
   between runs and used fewer tokens. `/autochecklist off` or `auto_checklist = false` turns it off.
