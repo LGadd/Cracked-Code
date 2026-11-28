@@ -761,7 +761,7 @@ class Repl:
     def cmd_model(self, arg: str) -> None:
         if arg:
             self.model.model = arg
-            self.ctx.vision = llm.probe(self.args.base_url, arg)["vision"]
+            self.ctx.vision = llm.images_on(self.cfg["vision"], llm.probe(self.args.base_url, arg, api_key=self.model.api_key)["vision"])
             return self.say(f"model: {arg} for this session (vision {'on' if self.ctx.vision else 'off'}); "
                             f"set model in the config file to keep it", ui.NEON)
         try:

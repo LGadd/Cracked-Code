@@ -53,7 +53,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.1`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.2`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -158,9 +158,12 @@ You can always see where they stand: the startup banner and the bar under the pr
 
 ### Images
 
-With a vision model (Cracked reads this from the server), attach an image with `@shot.png` in a task or
-`cracked --image shot.png -p "…"`, and the model can open images itself with `see_image`. Images over the size cap are shrunk to
-1024 px JPEG first (needs `ffmpeg`).
+With a vision model, attach an image with `@shot.png` in a task or `cracked --image shot.png -p "…"`, and the model
+can open images itself with `see_image`. Images over the size cap are shrunk to 1024 px JPEG first (needs `ffmpeg`).
+
+Cracked asks the server whether the model takes images: Strata and Ollama (local or ollama.com) say so, and images
+turn on by themselves. Hosted APIs that don't say (NVIDIA's, for one) need `vision = "on"` in the config;
+`vision = "off"` turns them off. `cracked --show-config` shows what it found.
 
 ### Context, kept small for you
 
@@ -219,7 +222,7 @@ files the model reads when a rule tells it to:
 | `replace_def` | replace a Python function or class by name, without retyping the old code |
 | `delete_file` | delete one file: **always asks** |
 | `run_shell` | run a command in the workspace: exit code + output, long output spills to a file |
-| `see_image` | look at an image (offered only when the server lists image input for the model) |
+| `see_image` | look at an image (offered only when images are on: see [Images](#images)) |
 | `web_search` / `web_fetch` | DuckDuckGo search and URL fetch, no API keys |
 
 Anything else (git, compilers, curl, python) goes through `run_shell`, so the tool set stays small.

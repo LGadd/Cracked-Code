@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 (2026-11-28)
+
+- **Images on Ollama and hosted APIs.** Images used to turn on only when the server's model list said so, which only
+  Strata does: on Ollama and hosted APIs, vision models had no `see_image`, `@image` or `--image`. Now Cracked also
+  asks Ollama's `/api/show` (local and ollama.com), and the new `vision` setting (`auto`, `on`, `off`) covers APIs
+  that never say. `/model` checks again for the new model.
+
 ## 0.1.1 (2026-11-28)
 
 - **Auto checklist is on by default.** On the benchmark suite it took the same median time as off, varied less

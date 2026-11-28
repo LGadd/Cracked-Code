@@ -47,6 +47,9 @@ def main(argv: list[str] | None = None) -> int:
     if cfg["theme"] not in ui.THEMES:
         print(f"theme = {cfg['theme']!r}: use {' or '.join(ui.THEMES)}", file=sys.stderr)
         return 2
+    if str(cfg["vision"]).lower() not in ("auto", "on", "off"):
+        print(f"vision = {cfg['vision']!r}: use auto, on or off", file=sys.stderr)
+        return 2
     ui.set_theme(cfg["theme"])
     ap = argparse.ArgumentParser(
         prog="cracked",
@@ -79,7 +82,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     flags = {k for k in config.DEFAULTS if getattr(args, k, cfg[k]) != cfg[k]}
-    server = llm.probe(args.base_url, args.model)  # model id, window and image input, from the server itself
+    api_key = os.environ.get(cfg["api_key_env"], "") if cfg["api_key_env"] else ""
+    server = llm.probe(args.base_url, args.model, api_key=api_key)  # model id, window and image input, from the server itself
+    vision = llm.images_on(cfg["vision"], server["vision"])
     asked = {}
     if not args.model and server["model"]:
         args.model, asked["model"] = server["model"], True
@@ -90,7 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"# config file: {config.path()}" + ("" if config.path().exists() else " (not created yet)"))
         for k in config.DEFAULTS:
             print(f"{k} = {getattr(args, k, cfg[k])!r}  ({'server' if k in asked else 'flag' if k in flags else src[k]})")
-        print(f"# images: {'on' if server['vision'] else 'off'} (decided by the server's model list)")
+        said = "the server says it takes images" if server["vision"] else "the server doesn't say it takes images"
+        print(f"# images: {'on' if vision else 'off'} (vision = {cfg['vision']!r}; {said})")
         return 0
     if not args.model:
         ids = ", ".join(server["ids"]) or "none listed: is it running?"
@@ -127,10 +133,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         else:  # --yes, or a big project with no terminal to ask on: say so and carry on
             print(f"warning: {warn}", file=sys.stderr)
-    vision = server["vision"]  # images only when the server says the model takes them
     if args.image and not vision:
-        print(f"warning: --image given but {args.base_url} does not list image input for {args.model}; "
-              f"the files will be attached anyway and the server may reject them.", file=sys.stderr)
+        print(f"warning: --image given but images are off for {args.model} ({args.base_url} doesn't say it takes them; "
+              f'vision = "on" in the config turns them on); the files will be attached anyway and the server may reject them.', file=sys.stderr)
     ui.BELL = cfg["bell"]
     ui.TELEGRAM, ui.WHERE = (ui.telegram_load() if cfg["telegram"] else None), ws.name
     ctx = tools.Ctx(workspace=ws, guard=safety.Guard(ws, assume_yes=args.yes), vision=vision, fold=not cfg["locked_in"], fold_keep=agent.FOLD_KEEP, fold_above=agent.FOLD_ABOVE,
@@ -144,7 +149,6 @@ def main(argv: list[str] | None = None) -> int:
     if cfg["reasoning_effort"] not in ("", "none", "low", "medium", "high"):
         print(f"reasoning_effort = {cfg['reasoning_effort']!r}: use none, low, medium or high (or \"\" to not send it)", file=sys.stderr)
         return 2
-    api_key = os.environ.get(cfg["api_key_env"], "") if cfg["api_key_env"] else ""
     if cfg["api_key_env"] and not api_key:
         print(f"api_key_env = {cfg['api_key_env']!r}, but that environment variable is not set (fish: set -Ux {cfg['api_key_env']} <key>)", file=sys.stderr)
         return 2

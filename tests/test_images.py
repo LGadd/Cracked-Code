@@ -145,6 +145,23 @@ class Probe(unittest.TestCase):
             self.assertEqual((got["vision"], got["context"], got["ids"]), (want, 262144, ["other", "m"]))
             self.assertEqual(none["model"], "")  # two models served: the harness does not guess
 
+    def test_ollama_says_images_in_api_show(self):
+        # Ollama's /v1/models has no input_modalities; its /api/show lists "vision" in capabilities.
+        for caps, want in ((["completion", "tools"], False), (["completion", "tools", "vision"], True)):
+            st = stub.Stub([])
+            st.models, st.show = [{"id": "glm-5.3-flash"}], {"capabilities": caps}
+            srv, port, _ = stub.serve(st)
+            try:
+                got = llm.probe(f"http://127.0.0.1:{port}/v1", "glm-5.3-flash", timeout=2, api_key="k")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            self.assertEqual(got["vision"], want)
+
+    def test_vision_setting_overrides_the_server(self):
+        self.assertEqual([llm.images_on(v, False) for v in ("auto", "on", "off", "ON")], [False, True, False, True])
+        self.assertEqual([llm.images_on(v, True) for v in ("auto", "on", "off")], [True, True, False])
+
 
 class Wire(unittest.TestCase):
     """What a real server receives: the tool message must carry the image part."""

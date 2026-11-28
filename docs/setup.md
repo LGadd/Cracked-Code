@@ -27,7 +27,8 @@ can also be run without installing: a two-line wrapper on `PATH` with
 
 Cracked Code is built and tested for **Qwen3.8 Flash-Next on Strata**. With Strata running on its
 default port it needs **no config file**: the model id, the context window and whether the model
-takes images are read from Strata's `/v1/models` at startup.
+takes images are read from Strata's `/v1/models` at startup. On Ollama (local or ollama.com), image support comes
+from Ollama's own `/api/show`; on a hosted API that never says (NVIDIA's, for one), set `vision = "on"`.
 
 Settings live in **`~/.config/cracked/config.toml`** (`$XDG_CONFIG_HOME` is respected;
 `HARNESS_CONFIG=<path>` points elsewhere). Precedence, highest first:
@@ -67,23 +68,24 @@ that does not report its window gets a 262144-token budget unless `context` is s
 | `theme` | | dark | terminal colours: `light` for a light background (the neon green is unreadable on white). Without `COLORTERM=truecolor` (tmux, Terminal.app) colours drop to the nearest of 256 by themselves |
 | `bell` | | true | ring the terminal bell when a task ends or an approval waits |
 | `telegram` | | true | Telegram message when a task ends or fails, or a question waits 15 s; reads `TG_TOKEN`/`TG_CHAT` from `~/.config/cracked-code/telegram.env` (no file = off) |
+| `vision` | | auto | images (`see_image`, `@shot.png`, `--image`): `auto` = the server says (Strata's `/v1/models`, then Ollama's `/api/show`); `on` = the model takes images but the server doesn't say (NVIDIA's API and other hosted APIs); `off` = never. `cracked --show-config` shows what auto found. Added back 2026-11-28 |
 | `snapshot` | | true | git snapshot before each task and turn, kept in `~/.local/share/cracked/snapshots/<hash>/` (the workspace's own `.git` is never touched). false = no `/undo` or `/diff` |
 | `snapshot_max_mb` | | 20 | files bigger than this (models, renders) are never snapshotted, so never undone; checked by size only. 0 = no limit |
 | `snapshot_skip` | | images, videos, audio, `node_modules/`, `.venv/`, `__pycache__/` | gitignore patterns never snapshotted; env `HARNESS_SNAPSHOT_SKIP` is comma-separated. Setting it replaces the default list |
 
 Always on, no switch: the task anchor (a reminder added to the history every few turns; the history is
 append-only, so each turn reads only new tokens), task folding (a finished task collapses to ask + answer + up to 16,000
-chars of the files it touched), streaming, and image input when the server lists it for the model.
+chars of the files it touched), and streaming.
 
 Removed 2026-11-10 (tag `pre-trim` has them): `exact_prefix`, `technique`, `evict_stale`, `backtrack`,
-`contract`, `stream`, `vision`, `anchor`, `fold_tasks`, `fold_keep`, `[dashboard]`. Parked for a
+`contract`, `stream`, `vision` (back 2026-11-28, see the table), `anchor`, `fold_tasks`, `fold_keep`, `[dashboard]`. Parked for a
 later test, each one `git revert` away: `batch_check`, `grep`, `tool_search` + `defer`, `todo`
 (`docs/parked.md`).
 
 Flags with no config key: `-p/--prompt` (one task and exit; repeat it for several tasks in one session), `-c/--continue` (carry on with
 this workspace's latest saved session), `--workspace` / `HARNESS_WORKSPACE`
 (default cwd; the only folder file tools may touch without asking), `--image PATH` (attach to
-the task, repeatable; needs a model the server lists image input for), `--yes` (start in **Fuck It Mode**: every approval is yes; Shift+Tab
+the task, repeatable; needs images on: see `vision`), `--yes` (start in **Fuck It Mode**: every approval is yes; Shift+Tab
 toggles it in the REPL), `--show-config`.
 
 Images need `ffmpeg` only for files over 1024 px or ~900 KB; smaller ones are sent untouched.

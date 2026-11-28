@@ -35,6 +35,8 @@ DEFAULTS = {
     "theme": "dark",       # terminal colours: dark, or light for a light background (the neon is unreadable on white)
     "bell": True,          # ring the terminal bell when a task ends or an approval waits
     "telegram": True,      # message Telegram when a task ends, or a question waits 15 s; needs ~/.config/cracked-code/telegram.env
+    "vision": "auto",      # images (see_image, @shot.png, --image): auto = the server says (Strata's /v1/models, Ollama's /api/show);
+                           # on = the model takes images but the server doesn't say (NVIDIA's API and other hosted APIs); off = never
     "snapshot": True,      # git snapshot before each task and turn, for /undo and /diff; false = off (no undo)
     "snapshot_max_mb": 20, # files bigger than this (videos, models) are never snapshotted, so never undone; 0 = no limit
     "shell_timeout_max": 3600,  # longest run_shell timeout the model may ask for, in seconds; 0 = no limit

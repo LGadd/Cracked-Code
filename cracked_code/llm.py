@@ -204,14 +204,18 @@ def _error_text(body: str) -> str:
         return " ".join(body.split())[:500]
 
 
-def probe(base_url: str, model: str = "", timeout: float = 3) -> dict:
+def probe(base_url: str, model: str = "", timeout: float = 3, api_key: str = "") -> dict:
     """What the server says about itself, from one GET /models, so nobody types it into a config:
     the model ids it serves, and for `model` (or the only one served) its context window and
-    whether it takes images. Strata reports all three; a server that says less leaves them
-    empty (context 0, vision False) and the config decides."""
+    whether it takes images. Strata reports all three; Ollama (local or ollama.com) says images
+    only in its own /api/show, asked when /models doesn't say. A server that says less leaves
+    them empty (context 0, vision False) and the config decides (`vision = "on"` for one that
+    never says, like NVIDIA's API)."""
     out = {"ids": [], "model": model, "context": 0, "vision": False}
+    auth = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:
-        with urllib.request.urlopen(base_url.rstrip("/") + "/models", timeout=timeout) as resp:
+        req = urllib.request.Request(base_url.rstrip("/") + "/models", headers=auth)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = [m for m in json.load(resp).get("data") or [] if isinstance(m, dict) and m.get("id")]
     except Exception:  # unreachable, no /models, not JSON
         return out
@@ -222,4 +226,18 @@ def probe(base_url: str, model: str = "", timeout: float = 3) -> dict:
     n_ctx = (entry.get("meta") or {}).get("n_ctx")
     out["context"] = n_ctx if isinstance(n_ctx, int) and n_ctx > 0 else 0
     out["vision"] = "image" in ((entry.get("architecture") or {}).get("input_modalities") or [])
+    if not out["vision"] and out["model"]:  # Ollama: capabilities ["completion", "tools", "vision", ...]
+        root = base_url.rstrip("/").removesuffix("/v1")
+        try:
+            req = urllib.request.Request(root + "/api/show", data=json.dumps({"model": out["model"]}).encode(),
+                                         headers={"Content-Type": "application/json", **auth})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                out["vision"] = "vision" in (json.load(resp).get("capabilities") or [])
+        except Exception:  # not Ollama (404), or no answer: images stay off
+            pass
     return out
+
+
+def images_on(setting: str, probed: bool) -> bool:
+    """Config `vision`: "on" / "off" decide; "auto" (anything else) goes with what the server said."""
+    return {"on": True, "off": False}.get(str(setting).lower(), probed)

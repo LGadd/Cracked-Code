@@ -90,9 +90,11 @@ makes the server re-read the whole prompt once; an unchanged prefix is cached).
 - **Wire format:** the tool message becomes a content list (`text`, then `image_url` parts)
   only when an image was attached; otherwise it stays a plain string. Verified against a stub
   server (`tests/stubserver.py`) that records the request.
-- **Gated:** `vision` config key, or `--vision` / `--no-vision`. `"auto"` asks the server once
-  at startup: `/v1/models` `architecture.input_modalities` first (Strata reports `["text"]` when
-  loaded without its image encoder), then Ollama's `/api/show`; anything else = off. With it off,
+- **Gated:** `vision` config key (`auto` / `on` / `off`; removed 2026-11-10, back 2026-11-28 so Ollama and
+  hosted APIs get images too). `"auto"` asks the server at startup and on `/model`: `/v1/models`
+  `architecture.input_modalities` first (Strata reports `["text"]` when loaded without its image encoder),
+  then Ollama's `/api/show` `capabilities` (local and ollama.com; the API key is sent); anything else = off.
+  `"on"` is for servers that never say (NVIDIA's API). With it off,
   `see_image` is not offered to the model at all. A server reloaded in another mode needs a new session.
 - **`--image PATH`** (repeatable) attaches files to the first user turn.
 - **Not yet run against a real vision server on the Strata box.**
