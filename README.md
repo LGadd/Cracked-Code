@@ -15,13 +15,23 @@ same 11-task suite (68 checks), with the same model, every harness scored 68/68.
 
 | Harness (median of 3 runs) | Qwen3.8 Flash-Next (Strata, local) | GLM 5.3 Flash (cloud) | DeepSeek V4.1 Flash (cloud) |
 |---|---|---|---|
-| **Cracked Code** | **314 s** · 250k tok | **126 s** · 134k tok | **80 s** · 159k tok |
+| **Cracked Code** | **314 s** · 234k tok | **126 s** · 134k tok | **80 s** · 159k tok |
 | Claude Code | 592 s · 1.43M tok | 144 s · 1.27M tok | 137 s · 1.10M tok |
 | Qwen Code | 825 s · 1.74M tok | 359 s · 1.30M tok | 167 s · 1.31M tok |
 
 The local runs were on one RTX 5070 Ti (16 GB) with Qwen3.8 Flash-Next IQ3_S. Cracked's local numbers are from
-2026-11-28 (v0.1.0, task modes off, Strata's DFlash2 drafter); everything else is from 2026-11-07 (Strata's MTP drafter,
-about 7% slower decode). With auto checklist on, Cracked's local median was the same 314 s (234k tok). The suite itself is not in this repo yet.
+2026-11-28 (default settings: auto checklist on, LOCKED IN and ONE SHOT off; Strata's DFlash2 drafter); everything
+else is from 2026-11-07 (Strata's MTP drafter, about 7% slower decode).
+
+LOCKED IN trades some speed for keeping every ask through long tasks. Same suite, Qwen3.8, 2026-11-28, 3 runs each:
+
+| Cracked Code mode | Score | Time, median [range] | Tokens, median |
+|---|---|---|---|
+| Default (auto checklist on) | 68/68 ×3 | **314 s** [301–336] | **234k** |
+| LOCKED IN on (+ auto checklist) | 68/68 ×3 | 348 s [314–447] | 326k |
+
+The extra time and tokens come from the long tasks, where the ledger is restated and the history stays bigger; the
+short tasks take the same time either way. The suite itself is not in this repo yet.
 
 Design stance: the harness has no opinion about what the model may work on. It has exactly one behavioural
 rule, *don't wreck the work*, and three mechanical safeties so that damage is always recoverable.
@@ -143,7 +153,7 @@ You can always see where they stand: the startup banner and the bar under the pr
 - **ONE SHOT** (`one_shot = true`): the model makes the change and stops, with no tests, builds or re-reads to
   confirm. You test it. The harness's own syntax check on `.py`, `.json` and `.js` writes still runs. Switching it
   mid-session changes the system prompt, so the next request reads the whole prompt once.
-- **Auto checklist** (`auto_checklist = true`): a long task without a checklist (8 turns, or right after a
+- **Auto checklist** (`auto_checklist`, **on by default**): a long task without a checklist (8 turns, or right after a
   compaction) gets one, and the harness walks the model through it step by step, like `/plan`.
 
 ### Images

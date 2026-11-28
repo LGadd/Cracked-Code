@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Auto checklist is on by default.** On the benchmark suite it took the same median time as off, varied less
+  between runs and used fewer tokens. `/autochecklist off` or `auto_checklist = false` turns it off.
 - **Mode switches in the terminal:** `/lockedin`, `/oneshot` and `/autochecklist` (`on`, `off`, or alone to flip;
   also mid-task) apply at once and save to the config file. The banner and the bar under the prompt show all three
   as on or off; the live footer names the ones that are on.

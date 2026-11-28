@@ -87,12 +87,12 @@
         <button type="button" data-set="ds" aria-pressed="false">DeepSeek V4.1 Flash · cloud</button>
       </div>
       <div class="chart" id="chart">
-        <div class="bar win"><span class="who">Cracked Code</span><span class="track"><span class="fill" style="--w:38%"></span></span><span class="t">314 s</span><span class="tok">250k tok</span></div>
+        <div class="bar win"><span class="who">Cracked Code</span><span class="track"><span class="fill" style="--w:38%"></span></span><span class="t">314 s</span><span class="tok">234k tok</span></div>
         <div class="bar"><span class="who">Claude Code</span><span class="track"><span class="fill" style="--w:72%"></span></span><span class="t">592 s</span><span class="tok">1.43M tok</span></div>
         <div class="bar"><span class="who">Qwen Code</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="t">825 s</span><span class="tok">1.74M tok</span></div>
       </div>
       <p class="callout" id="callout" aria-live="polite"><b>2.63× faster</b> than Qwen Code, <b>1.89×</b> faster than Claude Code.</p>
-      <p class="note">Wall time for the whole suite, median of 3 runs. Local runs on one RTX 5070 Ti (16 GB). Cracked on Qwen3.8 re-measured 2026-11-28 (v0.1.0, DFlash2 drafter); the rest 2026-11-07 (MTP drafter, about 7% slower decode).</p>
+      <p class="note">Wall time for the whole suite, median of 3 runs. Local runs on one RTX 5070 Ti (16 GB). Cracked on Qwen3.8 re-measured 2026-11-28 with default settings (DFlash2 drafter); the rest 2026-11-07 (MTP drafter, about 7% slower decode).</p>
     </div>
   </section>
 
@@ -102,9 +102,9 @@
     <h2>Small on purpose. Every part earns its place.</h2>
     <div class="bento">
       <article class="card big">
-        <div class="mini" role="img" aria-label="Tokens used for the whole suite on Qwen3.8: Cracked Code 250 thousand, Claude Code 1.43 million, Qwen Code 1.74 million.">
+        <div class="mini" role="img" aria-label="Tokens used for the whole suite on Qwen3.8: Cracked Code 234 thousand, Claude Code 1.43 million, Qwen Code 1.74 million.">
           <p class="minitit">Tokens for the whole suite · Qwen3.8</p>
-          <div class="mrow win"><span>Cracked Code</span><i style="--w:14%"></i><b>250k</b></div>
+          <div class="mrow win"><span>Cracked Code</span><i style="--w:13%"></i><b>234k</b></div>
           <div class="mrow"><span>Claude Code</span><i style="--w:82%"></i><b>1.43M</b></div>
           <div class="mrow"><span>Qwen Code</span><i style="--w:100%"></i><b>1.74M</b></div>
         </div>
@@ -154,7 +154,7 @@
       <article class="tmode t1">
         <div class="thead"><span class="chip c1">LOCKED IN</span><code>/lockedin</code></div>
         <h4>For long tasks</h4>
-        <p>Every ask, failure and changed file goes in a ledger that survives compaction, so nothing you asked for gets lost. Turns the auto checklist on too.</p>
+        <p>Every ask, failure and changed file goes in a ledger that survives compaction, so nothing you asked for gets lost. Turns the auto checklist on too. About 11% slower on our suite.</p>
       </article>
       <article class="tmode t2">
         <div class="thead"><span class="chip c4">ONE SHOT</span><code>/oneshot</code></div>
@@ -164,7 +164,7 @@
       <article class="tmode t3">
         <div class="thead"><span class="chip c5">AUTO CHECKLIST</span><code>/autochecklist</code></div>
         <h4>A plan when it needs one</h4>
-        <p>A long task without a checklist gets one after 8 turns, and the harness walks the model through it step by step.</p>
+        <p>A long task without a checklist gets one after 8 turns, and the harness walks the model through it step by step. On by default.</p>
       </article>
     </div>
     <figure class="statusbar" aria-label="The bar under the prompt: LOCKED IN on, one shot off, AUTO CHECKLIST on, then the model, context use, tasks and time.">
