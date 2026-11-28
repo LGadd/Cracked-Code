@@ -97,6 +97,21 @@
     </div>
   </section>
 
+  <!-- LOCKED IN off vs on (Cracked only) -->
+  <section id="lockedin-bench" class="wrap block" aria-label="LOCKED IN off versus on">
+    <p class="eyebrow">Cracked Code only</p>
+    <h2>LOCKED IN: off vs on</h2>
+    <p class="sub small">LOCKED IN keeps every ask, failure and changed file through long tasks. It costs some speed, all of it on the long tasks.</p>
+    <div class="bench">
+      <div class="chart">
+        <div class="bar win"><span class="who">Off (default)</span><span class="track"><span class="fill" style="--w:90%"></span></span><span class="t">314 s</span><span class="tok">234k tok</span></div>
+        <div class="bar"><span class="who">LOCKED IN on</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="t">348 s</span><span class="tok">326k tok</span></div>
+      </div>
+      <p class="callout">Same score, <b>68/68</b> every run. About <b>11% slower</b> and 39% more tokens with LOCKED IN on.</p>
+      <p class="note">Same 11-task suite, Qwen3.8 on Strata, 2026-11-28, median of 3 runs each, auto checklist on and ONE SHOT off in both.</p>
+    </div>
+  </section>
+
   <!-- FEATURES -->
   <section id="features" class="wrap block">
     <p class="eyebrow">Features</p>

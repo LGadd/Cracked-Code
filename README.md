@@ -21,17 +21,21 @@ same 11-task suite (68 checks), with the same model, every harness scored 68/68.
 
 The local runs were on one RTX 5070 Ti (16 GB) with Qwen3.8 Flash-Next IQ3_S. Cracked's local numbers are from
 2026-11-28 (default settings: auto checklist on, LOCKED IN and ONE SHOT off; Strata's DFlash2 drafter); everything
-else is from 2026-11-07 (Strata's MTP drafter, about 7% slower decode).
+else is from 2026-11-07 (Strata's MTP drafter, about 7% slower decode). The suite itself is not in this repo yet.
 
-LOCKED IN trades some speed for keeping every ask through long tasks. Same suite, Qwen3.8, 2026-11-28, 3 runs each:
+### LOCKED IN off vs on (Cracked Code only)
 
-| Cracked Code mode | Score | Time, median [range] | Tokens, median |
+[LOCKED IN](#modes-for-long-and-quick-tasks) keeps every ask, failure and changed file through long tasks, and pays
+for it in speed. Same suite, Qwen3.8 on Strata, 2026-11-28, 3 runs each, ONE SHOT off and auto checklist on in both:
+
+| LOCKED IN | Score | Time, median [range] | Tokens, median |
 |---|---|---|---|
-| Default (auto checklist on) | 68/68 ×3 | **314 s** [301–336] | **234k** |
-| LOCKED IN on (+ auto checklist) | 68/68 ×3 | 348 s [314–447] | 326k |
+| **Off** (the default) | 68/68 ×3 | **314 s** [301–336] | **234k** |
+| On | 68/68 ×3 | 348 s [314–447] | 326k |
 
-The extra time and tokens come from the long tasks, where the ledger is restated and the history stays bigger; the
-short tasks take the same time either way. The suite itself is not in this repo yet.
+About 11% slower and 39% more tokens, all of it on the long tasks, where the ledger is restated and the history stays
+bigger; the short tasks take the same time either way. Same score, so turn it on for long, many-step work where a
+lost ask costs more than the wait.
 
 Design stance: the harness has no opinion about what the model may work on. It has exactly one behavioural
 rule, *don't wreck the work*, and three mechanical safeties so that damage is always recoverable.
