@@ -35,7 +35,8 @@ for it in speed. Same suite, Qwen3.8 on Strata, 2026-11-28, 3 runs each, ONE SHO
 
 About 11% slower and 39% more tokens, all of it on the long tasks, where the ledger is restated and the history stays
 bigger; the short tasks take the same time either way. Same score, so turn it on for long, many-step work where a
-lost ask costs more than the wait.
+lost ask costs more than the wait. In our own use on hard, long tasks, it often finishes sooner overall: the model
+forgets less and needs fewer corrections.
 
 Design stance: the harness has no opinion about what the model may work on. It has exactly one behavioural
 rule, *don't wreck the work*, and three mechanical safeties so that damage is always recoverable.
