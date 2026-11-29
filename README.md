@@ -11,33 +11,32 @@ prompt, `pygments` for code colours), native tool calling, about 1,100 tokens of
 
 On a local GPU every prompt token costs reading time, so Cracked keeps the prompt lean and the turns few. On the
 same 11-task suite (68 checks), with the same model, every harness scored 68/68. Cracked was the fastest and used
-6–10× fewer tokens:
+4–10× fewer tokens:
 
 | Harness (median of 3 runs) | Qwen3.8 Flash-Next (Strata, local) | GLM 5.3 Flash (cloud) | DeepSeek V4.1 Flash (cloud) |
 |---|---|---|---|
-| **Cracked Code** | **314 s** · 234k tok | **126 s** · 134k tok | **80 s** · 159k tok |
+| **Cracked Code** | **348 s** · 326k tok | **126 s** · 134k tok | **80 s** · 159k tok |
 | Claude Code | 592 s · 1.43M tok | 144 s · 1.27M tok | 137 s · 1.10M tok |
 | Qwen Code | 825 s · 1.74M tok | 359 s · 1.30M tok | 167 s · 1.31M tok |
 
 The local runs were on one RTX 5070 Ti (16 GB) with Qwen3.8 Flash-Next IQ3_S. Cracked's local numbers are from
-2026-11-28 (default settings: auto checklist on, LOCKED IN and ONE SHOT off; Strata's DFlash2 drafter); everything
+2026-11-28 (default settings: LOCKED IN and auto checklist on, ONE SHOT off; Strata's DFlash2 drafter); everything
 else is from 2026-11-07 (Strata's MTP drafter, about 7% slower decode). The suite itself is not in this repo yet.
 
-### LOCKED IN off vs on (Cracked Code only)
+### LOCKED IN on vs off (Cracked Code only)
 
 [LOCKED IN](#modes-for-long-and-quick-tasks) keeps every ask, failure and changed file through long tasks, and pays
-for it in speed. Same suite, Qwen3.8 on Strata, 2026-11-28, 3 runs each, ONE SHOT off and auto checklist on in both:
+for it in speed. It's on by default since v0.1.3. Same suite, Qwen3.8 on Strata, 2026-11-28, 3 runs each, ONE SHOT off and auto checklist on in both:
 
 | LOCKED IN | Score | Time, median [range] | Tokens, median |
 |---|---|---|---|
-| **Off** (the default) | 68/68 ×3 | **314 s** [301–336] | **234k** |
-| On | 68/68 ×3 | 348 s [314–447] | 326k |
+| **On** (the default) | 68/68 ×3 | **348 s** [314–447] | **326k** |
+| Off | 68/68 ×3 | 314 s [301–336] | 234k |
 
-About 11% slower and 39% more tokens, all of it on the long tasks, where the ledger is restated and the history stays
-bigger; the short tasks take the same time either way. Even with it on, it's still 1.7× faster than Claude Code
-(592 s) and uses 4.4× fewer tokens (1.43M). Same score, so turn it on for long, many-step work where a
-lost ask costs more than the wait. In our own use on hard, long tasks, it often finishes sooner overall: the model
-forgets less and needs fewer corrections.
+On, it's about 11% slower with 39% more tokens, all of it on the long tasks, where the ledger is restated and the
+history stays bigger; the short tasks take the same time either way. It's on by default because in our own use on
+hard, long tasks it often finishes sooner overall: the model forgets less and needs fewer corrections. For quick
+jobs, `/lockedin off` gives back the speed.
 
 Design stance: the harness has no opinion about what the model may work on. It has exactly one behavioural
 rule, *don't wreck the work*, and three mechanical safeties so that damage is always recoverable.
@@ -59,7 +58,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.2`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.3`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -153,7 +152,7 @@ to the running session at once and is saved to `~/.config/cracked/config.toml`, 
 You can always see where they stand: the startup banner and the bar under the prompt show each one as **● ON** or
 **○ off**, and while a task runs the footer names the ones that are on.
 
-- **LOCKED IN** (`locked_in = true`): for long tasks. Every ask (queued messages too), failed call and changed file
+- **LOCKED IN** (`locked_in`, **on by default** since v0.1.3): for long tasks. Every ask (queued messages too), failed call and changed file
   is kept in a ledger that is restated every 10 turns and survives compaction, so nothing you asked for gets lost.
   A little slower, because the history stays bigger. Turning it on also turns the auto checklist on.
 - **ONE SHOT** (`one_shot = true`): the model makes the change and stops, with no tests, builds or re-reads to

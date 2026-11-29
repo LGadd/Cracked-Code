@@ -25,7 +25,7 @@ DEFAULTS = {
     "reasoning_effort": "",  # sent to the server when set: none | low | medium | high; "" = not sent (the server's default)
     "reasoning_budget": 0,   # most thinking tokens per reply, sent as reasoning_budget_tokens (Strata; llama.cpp); 0 = not sent
     "auto_think": True,    # auto thinking: effort medium, capped at 2048 tokens a turn (384 after a clean step); false = the model's own default thinking
-    "locked_in": False,    # LOCKED IN mode for long tasks: every ask, error and changed file survives compaction, no folding, no 384 cap; a little slower
+    "locked_in": True,     # (on by default since 2026-11-29) LOCKED IN mode for long tasks: every ask, error and changed file survives compaction, no folding, no 384 cap; a little slower
     "one_shot": False,     # ONE SHOT: the model makes the change and stops without running tests or checks, you test it; /oneshot switches it mid-session
     "auto_checklist": True,   # on by default since 2026-11-28 (benchmark: same median time, fewer tokens, steadier); a long task with no checklist (8 turns, or after a compaction) gets one, walked step by step; LOCKED IN's switch turns it on
     "compact_at": 0.4,     # auto-compact at this share of context

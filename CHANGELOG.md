@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 (2026-11-29)
+
+- **LOCKED IN is on by default.** On the benchmark suite it costs about 11% time and 39% tokens (348 s · 326k
+  against 314 s · 234k, all 68/68), all on the long tasks; in real use on hard, long tasks it often finishes sooner,
+  because the model forgets less and needs fewer corrections. `/lockedin off` or `locked_in = false` turns it off.
+  The README benchmark now shows the new default.
+
 ## 0.1.2 (2026-11-28)
 
 - **Images on Ollama and hosted APIs.** Images used to turn on only when the server's model list said so, which only
