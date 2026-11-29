@@ -34,7 +34,8 @@ for it in speed. Same suite, Qwen3.8 on Strata, 2026-11-28, 3 runs each, ONE SHO
 | On | 68/68 ×3 | 348 s [314–447] | 326k |
 
 About 11% slower and 39% more tokens, all of it on the long tasks, where the ledger is restated and the history stays
-bigger; the short tasks take the same time either way. Same score, so turn it on for long, many-step work where a
+bigger; the short tasks take the same time either way. Even with it on, it's still 1.7× faster than Claude Code
+(592 s) and uses 4.4× fewer tokens (1.43M). Same score, so turn it on for long, many-step work where a
 lost ask costs more than the wait. In our own use on hard, long tasks, it often finishes sooner overall: the model
 forgets less and needs fewer corrections.
 
