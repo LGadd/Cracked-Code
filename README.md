@@ -60,7 +60,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.9`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.10`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -309,7 +309,7 @@ first time Cracked starts, switched off like every skill, so they cost nothing u
 |---|---|---|---|
 | `add-skill` | `add this as a skill github.com/someone/their-skill` (global)<br>`add this skill github.com/someone/their-skill as a workspace skill` | Finds the raw file (GitHub, gists, other sites), saves it, and tells you about anything in it that runs commands or sends data. Global unless you say local, workspace or project | about 450 |
 | `write-skill` | `write a global skill for making a release of a Python package`<br>`save what we just did as a workspace skill` | Writes a new skill, or one that repeats what the session just did. Asks global or workspace if you don't say. Never overwrites a skill | about 400 |
-| `crack-a-skill` | `crack the js-video skill as a workspace skill`<br>`make a low-token global version of github.com/someone/their-skill` | Rewrites a skill, installed or from a link, to do the same job in fewer tokens: every command, path, warning and check stays. Asks global or workspace if you don't say. Keeps the original unless you ask to replace it. A skill under 2,000 characters, or one it cannot cut by a quarter, is left alone | about 500 |
+| `crack-a-skill` | `crack the js-video skill as a workspace skill`<br>`make a low-token global version of github.com/someone/their-skill` | Rewrites a skill, installed or from a link, to do the same job in fewer tokens: every command, path, warning and check stays. Asks global or workspace if you don't say. Saves it as `cracked-<name>` (`frontend-design` becomes `cracked-frontend-design`) and keeps the original. A skill already named `cracked-…`, under 2,000 characters, or one it cannot cut by a quarter, is left alone | about 500 |
 
 Each new skill is left off for you to switch on. Switch the starter skill off again when you are done with it.
 

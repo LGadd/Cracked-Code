@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.10 (2026-11-30)
+
+- **`crack-a-skill` names its result `cracked-<name>`**: cracking `frontend-design` saves `cracked-frontend-design`
+  next to the original, which is kept. A skill whose name already starts with `cracked-` is not cracked again.
+  This changes the starter skill file only. If your copy in `~/.config/cracked/skills/` is from 0.1.9, replace it
+  with `cracked_code/starter_skills/crack-a-skill.md`.
+
 ## 0.1.9 (2026-11-30)
 
 - **Skills.** A skill is a `.md` file of instructions: `~/.config/cracked/skills/<name>.md` (global, offered in

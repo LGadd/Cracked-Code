@@ -349,7 +349,8 @@ from a link: global unless the user says project. It is instructions only, no co
 `write-skill.md` is the same kind of file for writing a skill, new or from the session's own work: it asks
 global or workspace when the user did not say, and never overwrites a skill.
 `crack-a-skill.md` rewrites a skill (installed, or from a link) into a low-token version with the same
-instructions. It stands alone, and stops when the source is under 2 000 characters or cannot be cut by a quarter.
+instructions. It stands alone, saves the result as `cracked-<name>`, and stops when the source is already named `cracked-…`, is
+under 2 000 characters or cannot be cut by a quarter.
 Both skills folders are created at startup (`skills.make_dirs`, called from `__main__`). The first time the global
 folder is made, the three starter skills are copied into it (package data, since 0.1.9), off like any new skill;
 after that they are never copied again, so a deleted or edited one stays as the user left it.
