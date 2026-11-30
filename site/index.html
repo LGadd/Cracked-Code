@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cracked Code: the fast coding agent for local models</title>
-<meta name="description" content="A small, fast coding agent for your terminal, built for Qwen3.8 Flash-Next on Strata. Same score as Claude Code and Qwen Code, faster, with 5–10× fewer tokens.">
+<meta name="description" content="A small, fast coding agent for your terminal, built for Qwen3.8 Flash-Next on Strata. Same score as Claude Code, Qwen Code and Pi, faster, with 4–10× fewer tokens.">
 <meta name="theme-color" content="#06090a">
 <meta property="og:title" content="Cracked Code">
 <meta property="og:description" content="The fast coding agent for local models. Same score, less waiting.">
@@ -40,7 +40,7 @@
     <p class="badge"><span class="dot" aria-hidden="true"></span> v0.1.10 · open source · MIT</p>
     <img class="mark" src="logo-mark.png" width="1845" height="304" alt="CRACKED code">
     <h1>The coding agent that doesn't keep your <span class="hl">GPU</span> waiting.</h1>
-    <p class="lead">A small, fast agent for your terminal, built for <b>Qwen3.8 Flash-Next</b> on <b>Strata</b>. Same score as Claude Code and Qwen Code. Less waiting.</p>
+    <p class="lead">A small, fast agent for your terminal, built for <b>Qwen3.8 Flash-Next</b> on <b>Strata</b>. Same score as Claude Code, Qwen Code and Pi. Less waiting.</p>
 
     <div class="oneliner">
       <span class="prompt" aria-hidden="true">$</span>
@@ -70,7 +70,7 @@
   <!-- STATS -->
   <section class="stats wrap" aria-label="Key numbers">
     <div class="stat"><b>2.60×</b><span>faster than Qwen Code<br>on Qwen3.8, same tasks</span></div>
-    <div class="stat"><b>5–10×</b><span>fewer tokens than<br>Claude Code &amp; Qwen Code</span></div>
+    <div class="stat"><b>4–10×</b><span>fewer tokens than<br>Claude Code, Pi &amp; Qwen Code</span></div>
     <div class="stat"><b>68/68</b><span>checks passed, every run,<br>on 3 different models</span></div>
     <div class="stat"><b>~1.1k</b><span>tokens of fixed prompt.<br>Two small dependencies.</span></div>
   </section>
@@ -89,10 +89,11 @@
       <div class="chart" id="chart">
         <div class="bar win"><span class="who">Cracked Code</span><span class="track"><span class="fill" style="--w:39%"></span></span><span class="t">294 s</span><span class="tok">192k tok</span></div>
         <div class="bar"><span class="who">Claude Code</span><span class="track"><span class="fill" style="--w:75%"></span></span><span class="t">569 s</span><span class="tok">1.03M tok</span></div>
+        <div class="bar"><span class="who">Pi</span><span class="track"><span class="fill" style="--w:87%"></span></span><span class="t">666 s</span><span class="tok">765k tok</span></div>
         <div class="bar"><span class="who">Qwen Code</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="t">763 s</span><span class="tok">1.75M tok</span></div>
       </div>
-      <p class="callout" id="callout" aria-live="polite"><b>2.60× faster</b> than Qwen Code, <b>1.94×</b> faster than Claude Code.</p>
-      <p class="note">Wall time for the whole suite, median of 3 runs. Local runs on one RTX 5070 Ti (16 GB). Cracked on Qwen3.8 re-measured 2026-11-29/30 (v0.1.4, default settings, DFlash2 drafter); Claude Code and Qwen Code on Qwen3.8 re-run 2026-11-30 with the same drafter. DeepSeek: all three re-run 2026-11-30.</p>
+      <p class="callout" id="callout" aria-live="polite"><b>2.60× faster</b> than Qwen Code, <b>2.27×</b> faster than Pi, <b>1.94×</b> faster than Claude Code.</p>
+      <p class="note">Wall time for the whole suite, median of 3 runs. Local runs on one RTX 5070 Ti (16 GB). Cracked on Qwen3.8 re-measured 2026-11-29/30 (v0.1.4, default settings, DFlash2 drafter); Claude Code, Qwen Code and Pi (0.73.1, default settings) on Qwen3.8 run 2026-11-30 with the same drafter. DeepSeek: Cracked, Claude Code and Qwen Code re-run 2026-11-30; Pi not run.</p>
     </div>
   </section>
 
@@ -118,9 +119,10 @@
     <h2>Small on purpose. Every part earns its place.</h2>
     <div class="bento">
       <article class="card big">
-        <div class="mini" role="img" aria-label="Tokens used for the whole suite on Qwen3.8: Cracked Code 192 thousand, Claude Code 1.03 million, Qwen Code 1.75 million.">
+        <div class="mini" role="img" aria-label="Tokens used for the whole suite on Qwen3.8: Cracked Code 192 thousand, Pi 765 thousand, Claude Code 1.03 million, Qwen Code 1.75 million.">
           <p class="minitit">Tokens for the whole suite · Qwen3.8</p>
           <div class="mrow win"><span>Cracked Code</span><i style="--w:11%"></i><b>192k</b></div>
+          <div class="mrow"><span>Pi</span><i style="--w:44%"></i><b>765k</b></div>
           <div class="mrow"><span>Claude Code</span><i style="--w:59%"></i><b>1.03M</b></div>
           <div class="mrow"><span>Qwen Code</span><i style="--w:100%"></i><b>1.75M</b></div>
         </div>

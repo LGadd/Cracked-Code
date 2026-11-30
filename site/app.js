@@ -51,17 +51,20 @@ if (term && !still) {
   document.querySelector(".replay")?.remove();
 }
 
-// Benchmarks: switch model; bar widths are relative to the slowest harness.
+// Benchmarks: switch model; bar widths are relative to the slowest harness; a null row (harness not run) hides its bar.
 const DATA = {
-  local: { rows: [[294, "192k"], [569, "1.03M"], [763, "1.75M"]], note: "<b>2.60× faster</b> than Qwen Code, <b>1.94×</b> faster than Claude Code." },
-  ds: { rows: [[45, "137k"], [106, "1.16M"], [116, "1.36M"]], note: "<b>2.58× faster</b> than Qwen Code, <b>2.36×</b> faster than Claude Code. 45 s for all 11 tasks." },
+  local: { rows: [[294, "192k"], [569, "1.03M"], [666, "765k"], [763, "1.75M"]], note: "<b>2.60× faster</b> than Qwen Code, <b>2.27×</b> faster than Pi, <b>1.94×</b> faster than Claude Code." },
+  ds: { rows: [[45, "137k"], [106, "1.16M"], null, [116, "1.36M"]], note: "<b>2.58× faster</b> than Qwen Code, <b>2.36×</b> faster than Claude Code. 45 s for all 11 tasks." },
 };
 const bars = [...document.querySelectorAll("#chart .bar")];
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   const d = DATA[b.dataset.set];
-  const max = Math.max(...d.rows.map((r) => r[0]));
-  d.rows.forEach(([s, tok], i) => {
+  const max = Math.max(...d.rows.filter(Boolean).map((r) => r[0]));
+  d.rows.forEach((r, i) => {
+    bars[i].hidden = !r;
+    if (!r) return;
+    const [s, tok] = r;
     bars[i].querySelector(".fill").style.setProperty("--w", `${Math.round((s / max) * 100)}%`);
     bars[i].querySelector(".t").textContent = `${s} s`;
     bars[i].querySelector(".tok").textContent = `${tok} tok`;

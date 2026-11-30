@@ -126,6 +126,7 @@ h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); font-weight: 700; max-width: 22ch; m
 .seg button[aria-pressed="true"] { background: var(--neon); color: #03150b; }
 .chart { display: grid; gap: 18px; }
 .bar { display: grid; grid-template-columns: 140px 1fr 70px 90px; align-items: center; gap: 16px; }
+.bar[hidden] { display: none; }
 .who { font-weight: 600; }
 .track { height: 34px; border-radius: 9px; background: rgba(255,255,255,.04); overflow: hidden; }
 .fill { display: block; height: 100%; width: var(--w); border-radius: 9px; background: linear-gradient(90deg, #2d3a35, #46564f); transition: width .8s cubic-bezier(.2,.8,.2,1); }
