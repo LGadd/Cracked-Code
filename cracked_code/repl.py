@@ -19,7 +19,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import agent, config, images, llm, plan, safety, tools, ui
+from . import agent, config, images, llm, plan, safety, skills, tools, ui
 
 HELP = """\
 Keys
@@ -49,6 +49,7 @@ Commands
 /autochecklist a long task with no checklist gets one, walked step by step. on/off, or alone to switch
 /jobs    shell commands running now; /jobs kill N (or all) stops one. Also works mid-task
 /btw Q   a quick side question: answered from the conversation, no tools, not kept
+/skills  switch skills on or off for this folder (Space, then Enter; x deletes one); /skills <name> switches one. A skill is a .md file in ~/.config/cracked/skills (every project) or .cracked/skills (this one). On: sent to the model. Off: costs nothing
 /init    draft CRACKED.md (project rules) from this repo; /init <hint> to steer it
 !cmd     run a shell command yourself; the output is not sent to the model
 /help    this list
@@ -59,7 +60,7 @@ Plans
          /plan skip N · /plan back (un-tick the last step)
          Esc pauses a running plan; mid-task, type "+ something" and Enter to add it as a plan step"""
 COMMANDS = ["/undo", "/diff", "/clear", "/resume", "/context", "/model", "/copy", "/export",
-            "/turns", "/incognito", "/forget", "/lockedin", "/oneshot", "/autochecklist", "/jobs", "/plan", "/btw", "/init", "/help", "/quit"]
+            "/turns", "/incognito", "/forget", "/lockedin", "/oneshot", "/autochecklist", "/jobs", "/plan", "/btw", "/skills", "/init", "/help", "/quit"]
 SWITCHES = {"/lockedin": "locked_in", "/oneshot": "one_shot", "/autochecklist": "auto_checklist", "/incognito": "incognito"}  # command -> config key
 DESCRIBE = dict(ln.split(None, 1) for ln in HELP.splitlines() if ln.startswith("/")) | {"/quit": "quit (the session is saved)"}
 BTW = ("[Side question between tasks. Answer briefly from this conversation and what you know. "
@@ -285,6 +286,7 @@ class Repl:
         self.prompt = None              # prompt.session() in a colour terminal; else plain input()
         self.draft = ""                 # text the next prompt starts with
         self.pending: list[str] = []    # typed with Enter while a task ran: each runs as the next task, in order
+        self.skills_on = skills.costs(self.ws)  # for the status bar, which is redrawn on every key: read at start and after /skills
         ctx.guard.explain = lambda why: agent.explain(self.model, self.messages,  # /clear and /model swap these
                                                       tools.schemas(ctx.vision, web=not ctx.incognito), why)
         ui.MODES = self.modes  # the status bar, the banner and the live footer show these
@@ -366,9 +368,18 @@ class Repl:
         p = self.ctx.plan
         shown = "" if p is None or p.state == "done" else f"{p.label()} · " if p.state == "running" else (
             f"{'plan' if p.source == 'user' else '☐'} waiting: /plan · ")
-        return ui.modes_text(self.modes()) + ui.paint(
+        return self.skills_line() + ui.modes_text(self.modes()) + ui.paint(
             f"  │  {shown}{self.model.model} · ctx {100 * self.ctx.usage // self.args.context}% · "
             f"{tasks} task{'s' if tasks != 1 else ''} · {mins}m · /help", ui.MUTED)
+
+    def skills_line(self) -> str:
+        """The line above the modes: the skills that are on, each with its rough token cost. None on: no line."""
+        if not self.skills_on:
+            return ""
+        if not ui.ON:
+            return "skills " + " · ".join(f"{name} {cost}" for name, cost in self.skills_on) + "\n"
+        return (ui.paint("skills  ", ui.MUTED) + "  ".join(ui.paint(f"● {name}", ui.NEON, bold=True) + ui.paint(f" {cost}", ui.MUTED)
+                                                          for name, cost in self.skills_on) + "\n")
 
     def read(self) -> str:
         """One task. A line ending in \\ continues on the next; a paste keeps its newlines."""
@@ -440,6 +451,7 @@ class Repl:
         if task is not None:
             if done := tools.finished_jobs(self.ctx):  # after the task: the anchor restates a message's first line
                 task = f"{task}\n\n{done}"
+            skills.apply(self.messages, self.ws)
             self.messages.append(user_message(f"{task}\n\n{agent.INVESTIGATE}" if self.ctx.guard.investigate else task, [], self.ctx))
         watch = self.watching(hold=True)  # its done line closes the task, under the answer
         answer, started, finished = "", time.monotonic(), False
@@ -787,6 +799,50 @@ class Repl:
             self.model.extra = {}
         ui.out(f"\n{(reply.text or '').strip() or '(no answer)'}\n")
         self.say("(side answer: not kept in the conversation)", ui.MUTED)
+
+    def cmd_skills(self, arg: str) -> None:
+        """/skills: a tick list of the installed skills, where x deletes one (plain terminals: the list, and /skills <name> switches one).
+        What is on is kept per workspace; skills.apply puts it in the system prompt as the next prompt is sent."""
+        have, was = skills.found(self.ws), set(skills.enabled(self.ws))
+        if not have:
+            return self.say("no skills installed: put .md files in ~/.config/cracked/skills/ (every project) "
+                            "or .cracked/skills/ (this one)", ui.MUTED)
+        rows: list[tuple[str | None, str]] = []
+        for scope, head in (("global", "Global"), ("workspace", "Workspace")):
+            keys = [k for k in have if k.startswith(scope + ":")]
+            rows += [(None, head)] * bool(keys) + [(k, f"{k.partition(':')[2]}  {skills.size(have[k])}") for k in keys]
+        if arg:
+            hit = {k for k in have if arg in (k, k.partition(":")[2])}
+            if not hit:
+                return self.say(f"no skill named {arg}: /skills lists them", ui.CRIT)
+            on, doomed = was ^ hit, set()
+        elif self.prompt:
+            from . import prompt
+            picked = prompt.pick("Skills for this folder", rows, was & have.keys())
+            if picked is None:
+                return self.say("skills: nothing changed", ui.MUTED)
+            on, doomed = picked
+            for k in sorted(doomed):  # confirmed in the list: Enter, then Enter again
+                try:
+                    have.pop(k).unlink()
+                except OSError as e:
+                    doomed.discard(k)
+                    self.say(f"could not delete {k.partition(':')[2]}: {e}", ui.CRIT)
+        else:
+            for k, label in rows:
+                self.say(label if k is None else f"  [{'x' if k in was else ' '}] {label}", ui.AMBER if k is None else ui.INK2)
+            return self.say("/skills <name> switches one on or off", ui.MUTED)
+        on &= have.keys()  # a skill whose file is gone drops off the list
+        skills.save(self.ws, on)
+        self.skills_on = skills.costs(self.ws)
+        name = lambda keys: ", ".join(sorted(k.partition(":")[2] for k in keys))
+        if on == was and not doomed:
+            return self.say("skills: nothing changed", ui.MUTED)
+        for word, keys in (("on", on - was), ("off", was - on - doomed), ("deleted", doomed)):
+            if keys:
+                self.say(f"skills {word}: {name(keys)}", ui.NEON)
+        if on != was and len(self.messages) > 1:  # the system prompt changes under a running conversation
+            self.say("the system prompt changes with your next prompt: the model re-reads this conversation once", ui.AMBER)
 
     def cmd_init(self, arg: str) -> None:
         """A normal task (so /undo works) with a canned prompt."""

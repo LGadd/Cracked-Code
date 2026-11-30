@@ -37,6 +37,24 @@ class Prompt(unittest.TestCase):
             inp.send_text(keys)
             return prompt.session(self.ws, self.guard, lambda: "status").prompt()
 
+    def test_pick_space_ticks_and_enter_confirms(self):
+        rows = [(None, "Global"), ("global:a", "a"), (None, "Workspace"), ("workspace:b", "b")]
+        with create_pipe_input() as inp, create_app_session(input=inp, output=DummyOutput()):
+            inp.send_text(" \x1b[B \x1b[B \r")  # a on, down, b on, down wraps to a, a off
+            self.assertEqual(prompt.pick("Skills", rows, set()), ({"workspace:b"}, set()))
+        with create_pipe_input() as inp, create_app_session(input=inp, output=DummyOutput()):
+            inp.send_text(" \x03")  # Ctrl+C: nothing changes
+            self.assertIsNone(prompt.pick("Skills", rows, {"global:a"}))
+
+    def test_pick_x_deletes_after_a_second_enter(self):
+        rows = [(None, "Global"), ("global:a", "a"), ("global:b", "b")]
+        with create_pipe_input() as inp, create_app_session(input=inp, output=DummyOutput()):
+            inp.send_text("x\r \r")  # mark a, Enter asks (Space is ignored there), Enter again confirms
+            self.assertEqual(prompt.pick("Skills", rows, {"global:a", "global:b"}), ({"global:b"}, {"global:a"}))
+        with create_pipe_input() as inp, create_app_session(input=inp, output=DummyOutput()):
+            inp.send_text("x\r\x03x\r")  # Enter asks, Ctrl+C goes back, x unmarks: nothing is deleted
+            self.assertEqual(prompt.pick("Skills", rows, set()), (set(), set()))
+
     def test_menu_lists_commands_with_descriptions(self):
         from prompt_toolkit.completion import CompleteEvent
         from prompt_toolkit.document import Document

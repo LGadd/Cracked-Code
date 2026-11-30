@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.9 (2026-11-30)
+
+- **Skills.** A skill is a `.md` file of instructions: `~/.config/cracked/skills/<name>.md` (global, offered in
+  every project) or `.cracked/skills/<name>.md` (workspace, that project only). Both folders are created at start.
+- **`/skills`** lists them under Global and Workspace with each one's rough token size. Up/Down move, Space
+  switches one on or off, Enter confirms. `x` marks a skill for deletion: Enter then lists what will be deleted and
+  a second Enter removes the files. `/skills <name>` switches one without the list.
+- **Off costs no tokens.** Every skill starts off and the model is never told an off skill exists. What you switch
+  on is kept per folder, also for a global skill. With nothing on, the system prompt is unchanged from 0.1.8.
+- **On:** the skill sits at the end of the system prompt, after `AGENTS.md` and `CRACKED.md`. Switching one
+  mid-session changes the system prompt, so the model re-reads the conversation once; `/skills` says so.
+- **A `skills` line above the modes** (startup banner and the bar under the prompt) names each skill that is on
+  with its rough token cost.
+- **Three starter skills** ship in the package (`cracked_code/starter_skills/`) and are copied into the global
+  folder the first time it is made, all off: `add-skill` (add a skill from a link), `write-skill` (write a new
+  skill, or one that repeats what the session did) and `crack-a-skill` (rewrite a skill into a low-token version).
+  Each acts only when asked. One you delete is not put back.
+
 ## 0.1.8 (2026-11-30)
 
 - **Instruction files: a global `AGENTS.md` and a project `CRACKED.md`, nothing else.** Rules for every project go

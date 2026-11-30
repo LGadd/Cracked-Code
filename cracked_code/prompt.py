@@ -196,3 +196,54 @@ def choose(question: str, options: list[tuple[str, str]], start: int = 0, tag: s
 
     control = FormattedTextControl(lines, show_cursor=False)
     return Application(layout=Layout(Window(control, height=len(options) + 2)), key_bindings=kb).run()
+
+
+def pick(title: str, rows: list[tuple[str | None, str]], on: set[str]) -> tuple[set[str], set[str]] | None:
+    """A tick list: Up/Down move, Space switches the row on or off, x marks it for deletion (x again unmarks),
+    Enter keeps the changes. Returns (the keys on, the keys to delete); Esc and Ctrl+C change nothing (None).
+    With rows marked, Enter first shows what will be deleted: Enter again confirms, Esc goes back to the list.
+    rows: (key, label) pairs; a key of None is a heading, which the cursor skips."""
+    on, doomed, stops, at, asking = set(on), set(), [n for n, (k, _) in enumerate(rows) if k is not None], [0], [False]
+    here = lambda: rows[stops[at[0]]][0]
+    kb = KeyBindings()
+    kb.add("up")(lambda e: at.__setitem__(0, (at[0] - 1) % len(stops)))
+    kb.add("down")(lambda e: at.__setitem__(0, (at[0] + 1) % len(stops)))
+    kb.add("space")(lambda e: asking[0] or on.symmetric_difference_update({here()}))
+    kb.add("x")(lambda e: asking[0] or doomed.symmetric_difference_update({here()}))
+
+    @kb.add("enter")
+    def _enter(e):
+        if doomed and not asking[0]:
+            asking[0] = True
+        else:
+            e.app.exit(result=(on - doomed, doomed))
+
+    @kb.add("escape")
+    @kb.add("c-c")
+    def _back(e):
+        if asking[0]:
+            asking[0] = False
+        else:
+            e.app.exit(result=None)
+
+    def lines():
+        if asking[0]:
+            names = [("", "\n")] * (len(rows) - len(doomed))  # same height as the list, so nothing jumps
+            for k, label in rows:
+                if k in doomed:
+                    names += [(_hex(ui.INK2), "  " + label), ("", "\n")]
+            return [("bold " + _hex(ui.CRIT), "You are about to delete these skills (the files are removed):\n"), *names,
+                    (_hex(ui.MUTED), "Enter again to delete · Esc to go back")]
+        out = [("bold " + _hex(ui.NEON), title + "\n")]
+        for n, (k, label) in enumerate(rows):
+            cur = n == stops[at[0]]
+            box = "DELETE" if k in doomed else f"[{'x' if k in on else ' '}]"
+            out.append(("bold " + _hex(ui.AMBER), label) if k is None else
+                       (f"bg:{_hex(ui.CRIT if k in doomed else ui.MUTED)} #ffffff bold" if cur else _hex(ui.CRIT if k in doomed else ui.INK2),
+                        f"{'❯' if cur else ' '} {box} {label}"))
+            out.append(("", "\n"))
+        out.append((_hex(ui.MUTED), "↑/↓ move · Space on/off · x delete · Enter confirm · Esc cancel"))
+        return out
+
+    control = FormattedTextControl(lines, show_cursor=False)
+    return Application(layout=Layout(Window(control, height=len(rows) + 2)), key_bindings=kb).run()

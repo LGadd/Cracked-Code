@@ -60,7 +60,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.8`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.9`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -127,6 +127,7 @@ to stop and correct a task instead).
 | `/plan <goal>` | research and write a plan (read-only), then run it step by step |
 | `/btw <question>` | a side question answered from the conversation, not kept |
 | `/init` | draft a `CRACKED.md` (project instructions) from the repo |
+| `/skills` | switch skills on or off for this folder, or delete one (see [Skills](#skills)) |
 | `/lockedin`, `/oneshot`, `/autochecklist` | switch the task modes below: `on`, `off`, or alone to flip it. Works mid-task too |
 | `/incognito` | a private conversation: nothing about it is written to disk, and web tools and Telegram pings are off (see the modes below) |
 | `/forget` | clear the prompt history (the lines Up and Ctrl+R find, saved across sessions) |
@@ -259,6 +260,60 @@ A template to start from:
 - <Files or folders to leave alone, for example generated code or migrations>
 - <Things that need asking first, for example adding a dependency or changing the public API>
 ```
+
+## Skills
+
+A skill is a `.md` file of instructions for one kind of task, sent to the model only while you have it switched on.
+
+- **Global skills** live in `~/.config/cracked/skills/` and are offered in every project.
+- **Workspace skills** live in `.cracked/skills/` inside a project and exist only there. `.cracked/` is
+  git-ignored, so they are not committed with the project.
+
+Cracked creates both folders when it starts. The file name is the skill's name.
+
+**`/skills`** lists them under Global and Workspace, each with its rough size in tokens:
+
+| Key | What it does |
+|---|---|
+| Up / Down | move |
+| Space | switch the skill on or off |
+| x | mark the skill for deletion (x again unmarks it) |
+| Enter | confirm. If skills are marked for deletion it lists them first: Enter again deletes the files, Esc goes back |
+| Esc | cancel, nothing changes |
+
+`/skills <name>` switches one skill without the list.
+
+- **Every skill starts off**, and what you switch on is kept for that folder only, also for a global skill.
+- **Off costs nothing.** The model is never told an off skill exists, so no tokens are spent on it.
+- **On:** the skill goes at the end of the system prompt, after `AGENTS.md` and `CRACKED.md`, as your next prompt
+  is sent. A `skills` line above the modes names each skill that is on with its rough token cost.
+- **Switching mid-session** changes the system prompt, so the model re-reads the conversation once with your next
+  prompt (slow on a long one). Before the first prompt it is free.
+- Anything in a skill past 20,000 characters is cut.
+
+### Adding a skill
+
+**By hand:** save the skill's `.md` file in one of the two folders, then switch it on with `/skills`.
+
+```sh
+curl -fsSL <raw url of the .md> -o ~/.config/cracked/skills/<name>.md   # global: offered in every project
+curl -fsSL <raw url of the .md> -o .cracked/skills/<name>.md            # workspace: only this project
+```
+
+**By asking Cracked:** three starter skills do it for you. They are copied into `~/.config/cracked/skills/` the
+first time Cracked starts, switched off like every skill, so they cost nothing until you switch one on with
+`/skills`. Each one acts only when you ask for it. The originals are in
+[`cracked_code/starter_skills/`](cracked_code/starter_skills): copy one from there if you deleted it.
+
+| Skill | Switch it on, then say | What it does | Tokens while on |
+|---|---|---|---|
+| `add-skill` | `add this as a skill github.com/someone/their-skill` (global)<br>`add this skill github.com/someone/their-skill as a workspace skill` | Finds the raw file (GitHub, gists, other sites), saves it, and tells you about anything in it that runs commands or sends data. Global unless you say local, workspace or project | about 450 |
+| `write-skill` | `write a global skill for making a release of a Python package`<br>`save what we just did as a workspace skill` | Writes a new skill, or one that repeats what the session just did. Asks global or workspace if you don't say. Never overwrites a skill | about 400 |
+| `crack-a-skill` | `crack the js-video skill as a workspace skill`<br>`make a low-token global version of github.com/someone/their-skill` | Rewrites a skill, installed or from a link, to do the same job in fewer tokens: every command, path, warning and check stays. Asks global or workspace if you don't say. Keeps the original unless you ask to replace it. A skill under 2,000 characters, or one it cannot cut by a quarter, is left alone | about 500 |
+
+Each new skill is left off for you to switch on. Switch the starter skill off again when you are done with it.
+
+A skill is instructions the model will follow: read one from the internet before you switch it on.
 
 ## Tools
 

@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import __version__, agent, config, live, llm, plan, repl, safety, tools, ui
+from . import __version__, agent, config, live, llm, plan, repl, safety, skills, tools, ui
 
 
 # Same logo as the dashboard boot screen (dashboard .ascii block).
@@ -151,6 +151,9 @@ def main(argv: list[str] | None = None) -> int:
                                            + (agent.workspace_map(ws) + agent.workspace_files(ws) if cfg["map"] else "") + extra}]
     if loaded:
         ui.out(ui.line(". instructions: " + ", ".join(loaded)))
+    skills.make_dirs(ws)
+    if args.prompt and (on := skills.summary(ws)):  # the REPL shows them in its banner and above the modes instead
+        ui.out(ui.line(". skills: " + on))
 
     if not whole and safety.SNAPSHOT:
         ui.out(ui.line(f". snapshots: {ws} is over {args.warn_mb} MB, so only what the tools change is snapshotted (edited files, folders shell commands name)"))
@@ -173,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
         ui.out(banner([("model", f"{args.model} @ {args.base_url}"), ("workspace", where),
                        ("keys", "type a task · /help · Shift+Tab mode · Ctrl+O details · Esc stops · Ctrl-D quits"),
                        ("turns", f"{'no limit' if args.max_turns < 1 else args.max_turns} per task (/turns N to change)"),
+                       *([("skills", " · ".join(f"{name} {cost}" for name, cost in session.skills_on) + "   /skills")] if session.skills_on else []),
                        ("modes", ui.modes_text(session.modes()) + ui.paint("   /lockedin /oneshot /autochecklist /incognito", ui.MUTED))]) + "\n")
     if args.resume:
         if path := repl.latest_session(ws):
@@ -181,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
             ui.out(ui.paint("no saved session in this folder: starting a new one", ui.MUTED))
 
     for n, prompt in enumerate(args.prompt or []):
+        skills.apply(messages, ws)
         messages.append(repl.user_message(prompt, args.image if n == 0 else [], ctx))
         try:
             with watching(hold=True) as watch:

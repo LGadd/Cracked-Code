@@ -162,5 +162,7 @@ once the history is long. Plan real work in minutes per task, not seconds, and k
   report, auto-compact and `/btw` therefore send the list and drop any call in the reply (`agent.text_only`).
 - The same applies to anything that changes the list mid-session: `/incognito` costs one full re-read each time
   it is toggled.
+- Skills (2026-11-30) pay this on purpose: `/skills` mid-session changes the end of the system prompt
+  (`skills.apply`), so each switch costs one full re-read with the next prompt. Before the first prompt it is free.
 - Strata's own defaults for Qwen3.8 (`GET /props`): temperature 1.0, top_p 0.95, top_k 20, no penalties. Cracked
   sends only `temperature` (0.2), so top_p and top_k are Strata's.

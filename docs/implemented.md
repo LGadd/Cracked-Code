@@ -336,6 +336,28 @@ gets `~/.config/cracked/AGENTS.md` (every project) and then the workspace's `CRA
 wins a conflict. Each file is capped at 20 000 chars. A startup line shows what loaded. The files are read once,
 so edits take effect on the next start or `/resume`.
 
+**Skills (added 2026-11-30, `cracked_code/skills.py`, `repl.cmd_skills`, `prompt.pick`).** A skill is a `.md` file in
+`~/.config/cracked/skills/` (global) or `<workspace>/.cracked/skills/` (workspace). `/skills` opens a tick list
+(Up/Down, Space, Enter; `/skills <name>` in a plain terminal) and writes the keys that are on
+(`global:name`, `workspace:name`) to `<workspace>/.cracked/skills.json`, so every skill starts off and a global
+skill is on per folder. `skills.apply()` runs as each prompt is sent (`repl.run_task`, and `-p` in `__main__`) and
+makes the end of the system prompt hold exactly the skills that are on. Nothing on: the system prompt is
+byte-identical to before. Switching a skill mid-session (or editing the file of one that is on) therefore changes
+the system prompt, and the server re-reads the conversation once; `/skills` says so. Cap per skill: 20 000 chars.
+`cracked_code/starter_skills/add-skill.md` is a skill that tells the model how to add a skill
+from a link: global unless the user says project. It is instructions only, no code.
+`write-skill.md` is the same kind of file for writing a skill, new or from the session's own work: it asks
+global or workspace when the user did not say, and never overwrites a skill.
+`crack-a-skill.md` rewrites a skill (installed, or from a link) into a low-token version with the same
+instructions. It stands alone, and stops when the source is under 2 000 characters or cannot be cut by a quarter.
+Both skills folders are created at startup (`skills.make_dirs`, called from `__main__`). The first time the global
+folder is made, the three starter skills are copied into it (package data, since 0.1.9), off like any new skill;
+after that they are never copied again, so a deleted or edited one stays as the user left it.
+While any skill is on, `Repl.skills_line()` adds a `skills` line above the modes in the status bar, and the banner
+gets a `skills` row: each name with its rough token cost (`skills.costs`, read at start and after `/skills`).
+In the tick list `x` marks a skill for deletion; Enter then shows the marked ones and a second Enter deletes the
+files (`prompt.pick` returns the keys on and the keys to delete; `repl.cmd_skills` unlinks them).
+
 ## Safety, as implemented
 
 1. `snapshot()` runs before every turn. Since 2026-11-06 it uses its own bare repo,
