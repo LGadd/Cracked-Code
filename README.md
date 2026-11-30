@@ -126,7 +126,7 @@ to stop and correct a task instead).
 | `/diff` | everything changed this session |
 | `/plan <goal>` | research and write a plan (read-only), then run it step by step |
 | `/btw <question>` | a side question answered from the conversation, not kept |
-| `/init` | draft a `CRACKED.md` (project rules) from the repo |
+| `/init` | draft a `CRACKED.md` (project instructions) from the repo |
 | `/lockedin`, `/oneshot`, `/autochecklist` | switch the task modes below: `on`, `off`, or alone to flip it. Works mid-task too |
 | `/incognito` | a private conversation: nothing about it is written to disk, and web tools and Telegram pings are off (see the modes below) |
 | `/forget` | clear the prompt history (the lines Up and Ctrl+R find, saved across sessions) |
@@ -219,17 +219,43 @@ All of them, with defaults, are in [docs/setup.md](docs/setup.md). The ones peop
 | `auto_think` | `true` | thinking at medium effort, capped per turn; `false` = the model's own default |
 | `max_turns` | `-1` | model round trips per task; -1 = no limit |
 
-## Project rules: CRACKED.md
+## Project instructions: CRACKED.md
 
-Put rules for the model in `CRACKED.md` at the workspace root (it falls back to `AGENTS.md`). Rules for every
-project go in `~/.config/cracked/CRACKED.md`. Both are added to the system prompt at startup. Skills are just `.md`
-files the model reads when a rule tells it to:
+`CRACKED.md` holds your standing instructions for one project, the same idea as a `CLAUDE.md` or `AGENTS.md` file.
+Put it in the project's root folder. Cracked adds it to the system prompt at every start, so the model follows it
+in every session without being told again.
+
+- No `CRACKED.md` in the folder: `AGENTS.md` is used instead, if there is one.
+- Instructions for every project go in `~/.config/cracked/CRACKED.md`. The project's own file is added after it, so
+  the project wins where they disagree.
+- `/init` drafts a `CRACKED.md` from your repo. Edits to the file take effect at the next start.
+- Keep it short: it is sent with every request, and anything past 20,000 characters is cut. Write what the model
+  cannot work out from the code (commands, conventions, things to leave alone), not what it can.
+
+A template to start from:
 
 ```markdown
-## Skills: read the file before starting a matching task
-| When the task is about…                        | Read first          |
-|------------------------------------------------|---------------------|
-| making, editing or rendering a JS/canvas video | skills/js-video.md  |
+# Project: <name>
+
+<One or two lines: what this project is and who uses it.>
+
+## Commands
+- Install: `<command>`
+- Run: `<command>`
+- Test: `<command>` (run this after every change)
+- Lint / format: `<command>`
+
+## Layout
+- `src/`: <what lives here>
+- `tests/`: <what lives here>
+
+## Conventions
+- <Language version, framework, style rules that are not obvious from the code>
+- <Naming, error handling, how tests are written>
+
+## Do not
+- <Files or folders to leave alone, for example generated code or migrations>
+- <Things that need asking first, for example adding a dependency or changing the public API>
 ```
 
 ## Tools
