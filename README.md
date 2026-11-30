@@ -175,6 +175,7 @@ turn on by themselves. Hosted APIs that don't say (NVIDIA's, for one) need `visi
 
 ### Context, kept small for you
 
+- Throwaway scripts the model writes go in `.cracked/tmp/` (cleared after a day), not your project, and `__pycache__` goes to a temp folder.
 - Tool output over 6,000 characters goes to a file; only a preview enters the context, and the model reads the rest if it needs it.
 - The history is compacted automatically at 40% of the window (`compact_at`).
 - Once the prompt passes 24,000 tokens, finished tasks fold down to the ask and the answer.
@@ -227,11 +228,12 @@ files the model reads when a rule tells it to:
 | `read_file` | read a text file, `offset`/`limit` lines |
 | `write_file` | write a whole file, creates parent dirs |
 | `edit_file` | replace one exact, unique occurrence, or a list of `edits` to one file (all or none) |
-| `replace_def` | replace a Python function or class by name, without retyping the old code |
+| `replace_def` | replace a Python function, method or class by name, without retyping the old code; adds it if it isn't there yet, and renames it in place when the new code has a new name |
 | `delete_file` | delete one file: **always asks** |
 | `run_shell` | run a command in the workspace: exit code + output, long output spills to a file |
 | `see_image` | look at an image (offered only when images are on: see [Images](#images)) |
 | `web_search` / `web_fetch` | DuckDuckGo search and URL fetch, no API keys |
+| `todo_write` | the model's checklist for a task of 3 or more steps; the harness then walks it through one step at a time |
 
 Anything else (git, compilers, curl, python) goes through `run_shell`, so the tool set stays small.
 
