@@ -297,7 +297,6 @@ Paths with spaces are not matched (shortcut, in the code).
 | todo, 4-step converter task (`-p`) | 4 `todo_write` calls, 0/4 → 4/4 in step with the work; its tests pass; 59 s |
 | todo, terminal (pty) | checklist printed after each update (`✓` / `▸` / `·`), spinner `todo 0/4` … `4/4`; 72 s, 13 turns |
 | todo, 2-step task | no checklist: the model judged it under 3 steps (as the rule says) |
-| `CRACKED.md` skill table | `. instructions: CRACKED.md (9 lines)`; "write a poem" → `read_file skills/poem.md` first, then followed all 3 rules |
 | `@notes.md` | attached, answered in 1 turn with no tool call |
 | `/btw` | answered from history; `/context` showed 3 messages before and after |
 | `/undo` | removed the task's file; **bug found and fixed**: left the empty folder the task made |
@@ -334,8 +333,7 @@ check with them (added 2026-11-04); answer first, short; analyse big output with
 gets `~/.config/cracked/CRACKED.md` (every project) and then the workspace's `CRACKED.md`
 (or `cracked.md`, else `AGENTS.md`), each under its own heading. The project file comes last, so it
 wins a conflict. Each file is capped at 20 000 chars. A startup line shows what loaded. The files are read once,
-so edits take effect on the next start or `/resume`. Per-project "skills" need no machinery:
-list `skills/*.md` files and when to use them in `CRACKED.md`, and the model `read_file`s them.
+so edits take effect on the next start or `/resume`.
 
 ## Safety, as implemented
 

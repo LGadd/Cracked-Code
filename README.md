@@ -225,7 +225,8 @@ All of them, with defaults, are in [docs/setup.md](docs/setup.md). The ones peop
 Put it in the project's root folder. Cracked adds it to the system prompt at every start, so the model follows it
 in every session without being told again.
 
-- No `CRACKED.md` in the folder: `AGENTS.md` is used instead, if there is one.
+- Only one project file is loaded. If the folder has a `CRACKED.md`, that is the one, and `AGENTS.md` is ignored.
+  If it has no `CRACKED.md`, `AGENTS.md` is loaded in its place.
 - Instructions for every project go in `~/.config/cracked/CRACKED.md`. The project's own file is added after it, so
   the project wins where they disagree.
 - `/init` drafts a `CRACKED.md` from your repo. Edits to the file take effect at the next start.
