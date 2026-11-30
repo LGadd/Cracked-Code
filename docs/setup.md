@@ -59,6 +59,7 @@ that does not report its window gets a 262144-token budget unless `context` is s
 | `reasoning_budget` | | 0 | most thinking tokens per reply, sent as `reasoning_budget_tokens` (Strata closes the thinking there); 0 = not sent |
 | `auto_think` | | true | auto thinking: effort `medium` (when `reasoning_effort` is `""`), capped at 2048 tokens a turn, 384 after a clean step (when `reasoning_budget` is 0). false = nothing sent, the model's own default thinking |
 | `one_shot` | | false | ONE SHOT: the system prompt tells the model to make the change and stop, with no tests, builds or checks and no re-reads to confirm; you test it. The harness's own syntax check on `.py`/`.json`/`.js` writes still runs. New sessions read it at start; `/oneshot on|off` switches a running session (the system prompt changes, so the next request re-reads the whole prompt once) and saves the key. The dashboard header's `one shot` switch |
+| `incognito` | | false | incognito: nothing about the conversation is written to disk (session log, prompt history, plan file, spilled output), web tools and Telegram pings off. `/incognito` switches it and saves it here, so new sessions start in it until `/incognito off`; `--incognito` is for one session |
 | `auto_checklist` | | true | (on by default since 2026-11-28) a long task with no checklist (8 turns, or right after a compaction) gets one: the model is asked for the remaining steps once, and the harness walks it through them (`docs/plan-mode.md`). Turning LOCKED IN on from the dashboard also turns this on. `/autochecklist on|off` switches it from the terminal and saves the key |
 | `locked_in` | | true | (on by default since 2026-11-29) LOCKED IN mode for long tasks: a ledger of every ask (queued messages too), failed call and changed file is restated every 10 turns and after each compaction and kept through it; compacts at max(`compact_at`, 0.7) with a 25-bullet summary; no folding; no 384-token cap. Costs some speed: the history stays bigger. The dashboard header has a switch for it; a running session re-reads it when the config file changes, at its next turn. `/lockedin on|off` switches it from the terminal and saves the key (turning it on also turns `auto_checklist` on, as the dashboard does) |
 | `narrate` | | false | ask the model for one short "what I'm doing and why" line per turn, shown as `● …` (~15–25 output tokens a turn, kept in the history). false = tool lines only |
@@ -85,7 +86,7 @@ later test, each one `git revert` away: `batch_check`, `grep`, `tool_search` + `
 Flags with no config key: `-p/--prompt` (one task and exit; repeat it for several tasks in one session), `-c/--continue` (carry on with
 this workspace's latest saved session), `--workspace` / `HARNESS_WORKSPACE`
 (default cwd; the only folder file tools may touch without asking), `--image PATH` (attach to
-the task, repeatable; needs images on: see `vision`), `--yes` (start in **Fuck It Mode**: every approval is yes; Shift+Tab
+the task, repeatable; needs images on: see `vision`), `--incognito` (start in incognito for this session), `--yes` (start in **Fuck It Mode**: every approval is yes; Shift+Tab
 toggles it in the REPL), `--show-config`.
 
 Images need `ffmpeg` only for files over 1024 px or ~900 KB; smaller ones are sent untouched.

@@ -238,10 +238,10 @@ kbd { font: .82rem var(--mono); padding: 2px 8px; border-radius: 6px; border: 1p
 /* task modes */
 .subhead { font-size: clamp(1.4rem, 2.6vw, 1.8rem); margin: 64px 0 10px; }
 .sub.small { font-size: 1.02rem; margin-bottom: 24px; }
-.tmodes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tmodes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 .tmode { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; position: relative; overflow: hidden; backdrop-filter: blur(8px); }
 .tmode::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--neon); }
-.tmode.t2::before { background: var(--pink); } .tmode.t3::before { background: #5cc8ff; }
+.tmode.t2::before { background: var(--pink); } .tmode.t3::before { background: #5cc8ff; } .tmode.t4::before { background: var(--amber); }
 .thead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .tmode h4 { font: 700 1.2rem/1.2 var(--display); letter-spacing: -.02em; margin: 18px 0 8px; }
 .tmode p { color: var(--muted); margin: 0; font-size: .97rem; }

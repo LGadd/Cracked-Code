@@ -10,6 +10,11 @@ from unittest import mock
 
 from cracked_code import agent, repl, safety, tools, ui
 
+try:
+    from cracked_code import prompt
+except ImportError:  # prompt_toolkit not installed: `pip install -e .` brings it
+    prompt = None
+
 
 def call(i, name="run_shell"):
     return {"id": i, "type": "function", "function": {"name": name, "arguments": "{}"}}
@@ -182,13 +187,64 @@ class Commands(unittest.TestCase):
             self.assertIn("auto_checklist = false", cfg.read_text())
             self.r.switch("one_shot", "on")
             self.assertTrue(agent.is_one_shot(self.msgs[0]["content"]))
-            self.assertEqual(self.r.modes(), {"LOCKED IN": True, "ONE SHOT": True, "AUTO CHECKLIST": False})
+            self.assertEqual(self.r.modes(), {"LOCKED IN": True, "ONE SHOT": True, "AUTO CHECKLIST": False, "INCOGNITO": False})
             self.r.switch("one_shot", "off")
             self.assertEqual(self.msgs[0]["content"], agent.SYSTEM)  # back exactly as it was
             self.assertIn("on | off", self.r.switch("locked_in", "maybe"))
             self.assertTrue(self.r.ctx.locked)  # a bad argument changes nothing
         self.assertIn("LOCKED IN on · ONE SHOT off · AUTO CHECKLIST off", ui.modes_text(self.r.modes()))
         self.assertIn("●", ui.modes_text.__doc__)
+
+    @unittest.skipIf(prompt is None, "prompt_toolkit not installed")
+    def test_incognito_writes_nothing_about_the_conversation(self):
+        """2026-11-30: no session log, prompt history, plan file, spilled output or Telegram; a saved switch shown with the modes."""
+        from cracked_code import plan
+        self.addCleanup(setattr, plan, "PRIVATE", False)
+        cfg = self.ws / "config.toml"
+        hist = prompt.History(str(self.ws / "prompt-history"), lambda: self.r.ctx.incognito)
+        with mock.patch.dict(os.environ, {"HARNESS_CONFIG": str(cfg)}), mock.patch.object(ui, "TELEGRAM", ("t", "c")), \
+                mock.patch.object(ui, "_telegram_send") as sent:
+            self.assertIn("INCOGNITO on", self.r.switch("incognito", ""))
+            self.assertTrue(self.r.modes()["INCOGNITO"])
+            self.assertIn("incognito = true", cfg.read_text())  # the next session starts in it
+            for f in (self.ws / ".cracked" / "sessions").glob("*.json"):
+                f.unlink()  # turning it on saved the turns before it, as usual
+            self.msgs.append({"role": "user", "content": "secret"})
+            self.r.save()
+            hist.append_string("secret")
+            self.assertEqual(hist.get_strings(), ["secret"])  # Up still finds it this session
+            plan.save(self.ws, plan.parse("1. one\n2. two\n3. three", "secret goal"))
+            out = tools.spill(self.r.ctx, "x" * (tools.SPILL_AT + 1), "run_shell")
+            self.assertIn("not kept (incognito mode)", out)
+            self.r.ping_done("secret", "answer", 1.0)
+            ui.notify("secret")
+            sent.assert_not_called()
+            said = self.r.switch("incognito", "off")  # the conversation holds incognito turns, so it stays unsaved
+            self.assertIn("stays unsaved", said)
+            self.assertIn("incognito = false", cfg.read_text())
+            self.r.save()
+        self.assertFalse(self.r.modes()["INCOGNITO"])
+        left = sorted(p.relative_to(self.ws).as_posix() for p in self.ws.rglob("*") if p.is_file())
+        self.assertEqual(left, [".cracked/.gitignore", "config.toml", "src/main.py"])
+        with mock.patch.object(ui, "redraw"):
+            self.r.cmd_clear("")
+        self.msgs.append({"role": "user", "content": "public"})
+        self.r.save()  # a new conversation with incognito off is saved again
+        self.assertEqual(len(list((self.ws / ".cracked" / "sessions").glob("*.json"))), 1)
+
+    @unittest.skipIf(prompt is None, "prompt_toolkit not installed")
+    def test_forget_clears_the_prompt_history(self):
+        old = self.ws / "state" / "history"
+        old.parent.mkdir()
+        old.write_text("an old readline line\n")
+        with mock.patch.object(repl, "HISTORY", old):
+            hist = prompt.history()  # copies the readline file over
+            hist.append_string("typed today")
+            self.r.prompt = SimpleNamespace(history=hist)
+            self.r.cmd_forget("")
+            self.assertEqual(list(old.parent.iterdir()), [])
+            self.assertEqual(hist.get_strings(), [])
+            self.assertEqual(list(prompt.history().load_history_strings()), [])  # nothing comes back next session
 
     def test_mode_switch_keeps_working_when_the_config_is_broken(self):
         cfg = self.ws / "config.toml"

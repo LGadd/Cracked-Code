@@ -61,7 +61,18 @@ class Colour(Lexer):
         return lambda i: [(f"class:{k}" if k else "", t) for k, t in repl.marks(lines[i], self.ws, i == 0)]
 
 
-def history():
+class History(FileHistory):
+    """The history file, left alone while `private()` (/incognito): Up still finds the line this session."""
+    def __init__(self, filename, private):
+        super().__init__(filename)
+        self.private = private
+
+    def store_string(self, string):
+        if not self.private():
+            super().store_string(string)
+
+
+def history(private=lambda: False):
     """Same history as the readline prompt had: its file is copied over once."""
     new = repl.HISTORY.with_name("prompt-history")
     if not new.exists() and repl.HISTORY.exists():
@@ -71,7 +82,7 @@ def history():
         except OSError:
             pass
     new.parent.mkdir(parents=True, exist_ok=True)
-    return FileHistory(str(new))
+    return History(str(new), private)
 
 
 def screen_line(e, end: bool) -> None:
@@ -92,8 +103,8 @@ def screen_line(e, end: bool) -> None:
     b.cursor_position += new - col
 
 
-def session(ws, guard, status) -> PromptSession:
-    """The REPL's prompt. `status()` is the bar under it, redrawn as you type."""
+def session(ws, guard, status, private=lambda: False) -> PromptSession:
+    """The REPL's prompt. `status()` is the bar under it, redrawn as you type. While `private()` no history is written."""
     kb = KeyBindings()
 
     @kb.add("s-tab", filter=~has_completions)  # with the menu open, Shift+Tab goes back up it
@@ -144,7 +155,7 @@ def session(ws, guard, status) -> PromptSession:
         lambda: ANSI(ui.paint("─" * (shutil.get_terminal_size((100, 20)).columns - 1), ui.MUTED) + "\n"
                      + ui.mode(guard, prompt=False) + ui.paint(ui.PROMPT, ui.NEON, bold=True)),
         bottom_toolbar=lambda: ANSI(status()), auto_suggest=AutoSuggestFromHistory(),
-        enable_open_in_editor=True, history=history(), completer=Menu(ws), complete_while_typing=True,
+        enable_open_in_editor=True, history=history(private), completer=Menu(ws), complete_while_typing=True,
         lexer=Colour(ws), style=style(), key_bindings=kb, reserve_space_for_menu=8)
 
 

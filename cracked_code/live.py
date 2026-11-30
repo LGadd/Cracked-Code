@@ -317,7 +317,7 @@ class Live:
         word, _, arg = self.typed.strip().partition(" ")
         if word == "/jobs":  # answered now, not queued: a stuck command blocks the queue
             ui.out(ui.paint(tools.jobs_command(arg), ui.INK2))
-        elif word in ui.MODE_CMDS:  # /lockedin, /oneshot, /autochecklist: switched now, the model's next turn sees it
+        elif word in ui.MODE_CMDS:  # /lockedin, /oneshot, /autochecklist, /incognito: switched now, the model's next turn sees it
             ui.out(ui.MODE_CMDS[word](arg))
         elif self.typed.strip():
             self.queue.append(self.typed.strip())

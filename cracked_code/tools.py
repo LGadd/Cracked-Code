@@ -35,6 +35,9 @@ def spill(ctx: "Ctx", text: str, tool: str) -> str:
     """Keep big output out of the conversation: save it, return head + tail + path."""
     if len(text) <= SPILL_AT:
         return text
+    if ctx.incognito:  # no copy on disk. shortcut: the middle is lost, the model re-runs narrower; spill to RAM if that bites
+        return (f"{text[:PREVIEW]}\n... [{len(text) - 2 * PREVIEW} chars not shown and not kept (incognito mode): "
+                f"run it again with grep, head or tail to see the part you need] ...\n{text[-PREVIEW:]}")
     out = ctx.workspace / ".cracked" / "out"
     out.mkdir(parents=True, exist_ok=True)
     (out.parent / ".gitignore").write_text("*\n", encoding="utf-8")  # keep spills out of the snapshots
@@ -81,7 +84,7 @@ class Ctx:
     fold: bool = False         # a finished task collapses to ask -> answer (on in the CLI; off here so tests see raw history)
     fold_keep: int = 0         # chars of touched files a fold keeps (0 = none; the CLI sets agent.FOLD_KEEP)
     fold_above: int = 0        # fold only once the prompt is this many tokens (0 = always; the CLI sets agent.FOLD_ABOVE)
-    incognito: bool = False    # /incognito: web tools left out of requests and refused
+    incognito: bool = False    # /incognito: web tools left out of requests and refused; nothing about the conversation is written to disk
     locked: bool = False       # LOCKED IN mode (config locked_in): the ledger below is restated and survives compaction
     config_mtime: float | None = None  # the config file's mtime when last read; None = don't follow it (tests)
     # Every ask (tasks and messages queued mid-task), failed calls and changed files this session; agent.ledger() renders it.

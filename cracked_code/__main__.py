@@ -76,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--warn-mb", type=int, default=cfg["warn_mb"],
                     help="A workspace bigger than this many MB is not snapshotted whole, only the files edited and the folders shell commands name; 0 = no limit.")
     ap.add_argument("--yes", action="store_true", help="Start in Fuck It Mode: answer every approval with yes.")
+    ap.add_argument("--incognito", action="store_true", default=cfg["incognito"],
+                    help="Start in incognito: nothing about the conversation is written to disk, web tools and Telegram off (this session; /incognito saves it).")
     ap.add_argument("--image", action="append", default=[], metavar="PATH",
                     help="Attach an image to the task (repeatable).")
     ap.add_argument("--show-config", action="store_true",
@@ -119,7 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     ctx = tools.Ctx(workspace=ws, guard=safety.Guard(ws, assume_yes=args.yes), vision=vision, fold=not cfg["locked_in"], fold_keep=agent.FOLD_KEEP, fold_above=agent.FOLD_ABOVE,
                     think_auto=cfg["auto_think"] and cfg["reasoning_budget"] == 0, locked=cfg["locked_in"],
                     config_mtime=config.path().stat().st_mtime if config.path().exists() else 0.0,
-                    auto_checklist=cfg["auto_checklist"])
+                    auto_checklist=cfg["auto_checklist"], incognito=args.incognito)
+    plan.PRIVATE = args.incognito
     tools.scratch(ws)
     # __pycache__ out of the project (it was left in 53 of 54 benchmark workspaces); every shell and check inherits it
     os.environ.setdefault("PYTHONPYCACHEPREFIX", str(Path(tempfile.gettempdir()) / "cracked-pycache"))
@@ -170,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
         ui.out(banner([("model", f"{args.model} @ {args.base_url}"), ("workspace", where),
                        ("keys", "type a task · /help · Shift+Tab mode · Ctrl+O details · Esc stops · Ctrl-D quits"),
                        ("turns", f"{'no limit' if args.max_turns < 1 else args.max_turns} per task (/turns N to change)"),
-                       ("modes", ui.modes_text(session.modes()) + ui.paint("   /lockedin /oneshot /autochecklist", ui.MUTED))]) + "\n")
+                       ("modes", ui.modes_text(session.modes()) + ui.paint("   /lockedin /oneshot /autochecklist /incognito", ui.MUTED))]) + "\n")
     if args.resume:
         if path := repl.latest_session(ws):
             session.resume(path)

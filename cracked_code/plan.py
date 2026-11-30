@@ -139,7 +139,12 @@ def path(workspace: Path) -> Path:
     return workspace / ".cracked" / "plan.md"
 
 
+PRIVATE = False  # /incognito: the plan stays in memory (ctx.plan), plan.md is not written
+
+
 def save(workspace: Path, plan: Plan) -> None:
+    if PRIVATE:
+        return
     p = path(workspace)
     p.parent.mkdir(parents=True, exist_ok=True)
     (p.parent / ".gitignore").write_text("*\n", encoding="utf-8")  # never in the snapshots, so /undo leaves the plan alone

@@ -60,7 +60,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.6`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.7`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -127,8 +127,9 @@ to stop and correct a task instead).
 | `/plan <goal>` | research and write a plan (read-only), then run it step by step |
 | `/btw <question>` | a side question answered from the conversation, not kept |
 | `/init` | draft a `CRACKED.md` (project rules) from the repo |
-| `/lockedin`, `/oneshot`, `/autochecklist` | switch the three task modes below: `on`, `off`, or alone to flip it. Works mid-task too |
-| `/incognito` | web search and fetch off, and out of every request (saves ~150 tokens each); again to turn back on |
+| `/lockedin`, `/oneshot`, `/autochecklist` | switch the task modes below: `on`, `off`, or alone to flip it. Works mid-task too |
+| `/incognito` | a private conversation: nothing about it is written to disk, and web tools and Telegram pings are off (see the modes below) |
+| `/forget` | clear the prompt history (the lines Up and Ctrl+R find, saved across sessions) |
 | `/model` | list the server's models, or `/model <id>` to switch for this session |
 | `/turns N` | most model round trips per task (-1 = no limit) |
 | `/clear` | start a new conversation (the old one stays saved) |
@@ -152,7 +153,7 @@ to stop and correct a task instead).
 
 ### Modes for long and quick tasks
 
-Switch them with `/lockedin`, `/oneshot` and `/autochecklist` (`on`, `off`, or alone to flip). The change applies
+Switch them with `/lockedin`, `/oneshot`, `/autochecklist` and `/incognito` (`on`, `off`, or alone to flip). The change applies
 to the running session at once and is saved to `~/.config/cracked/config.toml`, so new sessions start the same way.
 You can always see where they stand: the startup banner and the bar under the prompt show each one as **● ON** or
 **○ off**, and while a task runs the footer names the ones that are on.
@@ -165,6 +166,12 @@ You can always see where they stand: the startup banner and the bar under the pr
   mid-session changes the system prompt, so the next request reads the whole prompt once.
 - **Auto checklist** (`auto_checklist`, **on by default**): a long task without a checklist (8 turns, or right after a
   compaction) gets one, and the harness walks the model through it step by step, like `/plan`.
+- **INCOGNITO** (`incognito = true`, or `cracked --incognito` for one session): nothing about the conversation is
+  written to disk. No session log (so `/resume` and `cracked -c` cannot bring it back), no prompt history, no plan
+  file, and big tool output is cut instead of saved to `.cracked/out/`. Web search and fetch are off, and so are
+  Telegram pings. Like the other modes it is saved, so new sessions start in it until you type `/incognito off`.
+  Turning it off does not save the incognito turns: `/clear` starts a conversation that is saved again.
+  Still written: the file snapshots `/undo` needs, the files the model creates, and `/export` when you ask for it.
 
 ### Images
 
@@ -191,6 +198,7 @@ cracked                          # interactive, in the current folder
 cracked -p "task"                # one task and exit; repeat -p to run several tasks in one session
 cracked -c                       # carry on with this folder's last session (sessions save after every task)
 cracked --yes                    # start in Fuck It Mode
+cracked --incognito              # start in incognito: nothing about the conversation is written to disk
 cracked --workspace ~/proj       # work in another folder
 cracked --image shot.png -p "…"  # attach an image (repeatable)
 cracked --max-turns 40           # stop and report after 40 model round trips
@@ -243,7 +251,7 @@ Anything else (git, compilers, curl, python) goes through `run_shell`, so the to
 ## Optional: Telegram pings
 
 With `TG_TOKEN=...` and `TG_CHAT=...` in `~/.config/cracked-code/telegram.env`, Cracked messages you when a task
-finishes (with the files changed) or a question has waited 15 s. No file, no messages.
+finishes (with the files changed) or a question has waited 15 s. No file, no messages. None in incognito either.
 
 ## Tests
 

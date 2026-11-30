@@ -42,7 +42,8 @@ Commands
 /copy    copy the last answer to the clipboard
 /export  save this conversation as markdown
 /turns N max model round trips per task (-1 = no limit)
-/incognito web search and fetch off and out of every request (saves ~150 tokens each); again to turn back on
+/incognito nothing about the conversation is written to disk (no session log, prompt history, plan or output files); web tools and Telegram off. Stays on in new sessions. on/off, or alone to switch
+/forget  clear the prompt history: the lines Up and Ctrl+R find, saved across sessions
 /lockedin LOCKED IN for long tasks: every ask, failure and changed file survives compaction. on/off, or alone to switch
 /oneshot ONE SHOT: the model makes the change and stops; you test it. on/off, or alone to switch
 /autochecklist a long task with no checklist gets one, walked step by step. on/off, or alone to switch
@@ -58,8 +59,8 @@ Plans
          /plan skip N · /plan back (un-tick the last step)
          Esc pauses a running plan; mid-task, type "+ something" and Enter to add it as a plan step"""
 COMMANDS = ["/undo", "/diff", "/clear", "/resume", "/context", "/model", "/copy", "/export",
-            "/turns", "/incognito", "/lockedin", "/oneshot", "/autochecklist", "/jobs", "/plan", "/btw", "/init", "/help", "/quit"]
-SWITCHES = {"/lockedin": "locked_in", "/oneshot": "one_shot", "/autochecklist": "auto_checklist"}  # command -> config key
+            "/turns", "/incognito", "/forget", "/lockedin", "/oneshot", "/autochecklist", "/jobs", "/plan", "/btw", "/init", "/help", "/quit"]
+SWITCHES = {"/lockedin": "locked_in", "/oneshot": "one_shot", "/autochecklist": "auto_checklist", "/incognito": "incognito"}  # command -> config key
 DESCRIBE = dict(ln.split(None, 1) for ln in HELP.splitlines() if ln.startswith("/")) | {"/quit": "quit (the session is saved)"}
 BTW = ("[Side question between tasks. Answer briefly from this conversation and what you know. "
        "No tools. This exchange is not kept.]\n\n{q}")
@@ -278,6 +279,7 @@ class Repl:
         self.ws = ctx.workspace
         self.undo: list[list] = []      # [len(messages) before the task, {scope: snapshot sha before it}]
         self.session = new_session(self.ws)
+        self.private = False            # this conversation had incognito turns: never saved, also after /incognito off
         self.last_answer = ""
         self.started = datetime.datetime.now()
         self.prompt = None              # prompt.session() in a colour terminal; else plain input()
@@ -296,7 +298,7 @@ class Repl:
             except ImportError:
                 return self.say("prompt_toolkit is not installed (pip install prompt_toolkit): "
                                 "no / and @ menus this session", ui.AMBER)
-            self.prompt = prompt.session(self.ws, self.ctx.guard, self.status)
+            self.prompt = prompt.session(self.ws, self.ctx.guard, self.status, lambda: self.ctx.incognito)
             ui.ASK = prompt.ask
             ui.CHOOSE = prompt.choose
 
@@ -307,12 +309,12 @@ class Repl:
     def modes(self) -> dict:
         """The task modes as they are now in this session (the dashboard's switches reach ctx at the next turn)."""
         return {"LOCKED IN": self.ctx.locked, "ONE SHOT": agent.is_one_shot(self.messages[0]["content"]),
-                "AUTO CHECKLIST": self.ctx.auto_checklist}
+                "AUTO CHECKLIST": self.ctx.auto_checklist, "INCOGNITO": self.ctx.incognito}
 
     def switch(self, key: str, arg: str) -> str:
-        """/lockedin, /oneshot, /autochecklist: on, off, or (no argument) the other way. Applies to this session at
+        """/lockedin, /oneshot, /autochecklist, /incognito: on, off, or (no argument) the other way. Applies to this session at
         once and is saved to the config file like the dashboard switch, so new sessions and the dashboard agree."""
-        name = {"locked_in": "LOCKED IN", "one_shot": "ONE SHOT", "auto_checklist": "AUTO CHECKLIST"}[key]
+        name = {"locked_in": "LOCKED IN", "one_shot": "ONE SHOT", "auto_checklist": "AUTO CHECKLIST", "incognito": "INCOGNITO"}[key]
         cmd = next(c for c, k in SWITCHES.items() if k == key)
         a = arg.strip().lower()
         if a not in ("", "on", "off"):
@@ -326,6 +328,13 @@ class Repl:
                 notes.append("auto checklist is on too")
         elif key == "auto_checklist":
             self.ctx.auto_checklist = want
+        elif key == "incognito":
+            self.save()  # turning it on: what came before is saved as usual. Off: marks this conversation private
+            self.ctx.incognito = plan.PRIVATE = want
+            notes.append("no session log, prompt history, plan file or output files are written; web tools and Telegram are off; "
+                         "file snapshots for /undo are still taken; new sessions start in it until /incognito off" if want
+                         else "web tools and Telegram are back" + ("; this conversation stays unsaved, /clear starts one that is saved"
+                                                                    if self.private else ""))
         else:
             before = self.messages[0]["content"]
             self.messages[0]["content"] = agent.one_shot(before, want)
@@ -467,7 +476,7 @@ class Repl:
 
     def ping_done(self, task: str | None, answer: str, seconds: float) -> None:
         """Telegram: what was asked, how long, files changed since the task's own snapshot, the closing reply."""
-        if not ui.TELEGRAM:
+        if not ui.TELEGRAM or self.ctx.incognito:
             return
         numstat = ""
         if self.undo:
@@ -478,6 +487,9 @@ class Repl:
                                   answer, seconds, numstat))
 
     def save(self) -> None:
+        self.private = self.private or self.ctx.incognito
+        if self.private:  # the file would hold the incognito turns too
+            return
         try:
             save_session(self.session, self.model.model, self.messages, self.undo, safety.SINCE, safety.SCOPES)
         except OSError as e:
@@ -532,10 +544,19 @@ class Repl:
         self.say("max turns per task: " + ("no limit" if self.args.max_turns < 1 else str(self.args.max_turns))
                  + "   (/turns N to change; -1 = no limit)", ui.NEON)
 
-    def cmd_incognito(self, _arg: str) -> None:
-        self.ctx.incognito = not self.ctx.incognito
-        self.say("incognito: web_search and web_fetch are off and left out of every request (/incognito again to undo)"
-                 if self.ctx.incognito else "incognito off: web tools are back", ui.NEON)
+    def cmd_incognito(self, arg: str) -> None:
+        ui.out(self.switch("incognito", arg))
+
+    def cmd_forget(self, _arg: str) -> None:
+        """/forget: the prompt history goes, on disk and in this session."""
+        try:
+            for f in (HISTORY, HISTORY.with_name("prompt-history")):  # the old readline file too, or it is copied back
+                f.unlink(missing_ok=True)
+        except OSError as e:
+            return self.say(f"could not clear the prompt history: {e}", ui.CRIT)
+        if self.prompt:
+            self.prompt.history._loaded_strings.clear()  # prompt_toolkit has no public clear; each prompt re-reads this list
+        self.say("prompt history cleared", ui.NEON)
 
     def cmd_undo(self, _arg: str) -> None:
         if not self.undo:
@@ -566,13 +587,15 @@ class Repl:
 
     def cmd_clear(self, _arg: str) -> None:
         self.save()
+        kept = not self.private
         del self.messages[1:]
         self.undo.clear()
-        self.session = new_session(self.ws)
+        self.session, self.private = new_session(self.ws), False
         self.ctx.usage = 0
         ui.TRANSCRIPT.clear()
         ui.redraw()
-        self.say("new conversation (the last one is saved; /resume brings it back)", ui.NEON)
+        self.say("new conversation (the last one is saved; /resume brings it back)" if kept
+                 else "new conversation (the last one was incognito: not saved)", ui.NEON)
 
     def cmd_resume(self, _arg: str) -> None:
         self.save()
@@ -591,7 +614,7 @@ class Repl:
         safety.scopes(self.ws).update({k: v if isinstance(v, str) else "files" if v else "whole"
                                        for k, v in (data.get("scopes") or {}).items()})
         safety.SINCE.update(one(data.get("since")))
-        self.session = path
+        self.session, self.private = path, False
         tasks = [text_of(m) for m in self.messages if m["role"] == "user"]
         answers = [text_of(m) for m in self.messages if m["role"] == "assistant" and not m.get("tool_calls")]
         self.say(f"resumed {path.name}: {len(tasks)} task{'s' if len(tasks) != 1 else ''}, saved {data.get('saved', '?')}", ui.NEON)
@@ -611,7 +634,7 @@ class Repl:
         if word not in ("", "edit", "skip", "back", "clear"):
             return self.plan_research(arg)
         try:
-            p = plan.load(self.ws)
+            p = self.ctx.plan if self.ctx.incognito else plan.load(self.ws)  # incognito: the plan is only in memory
         except plan.PlanError as e:
             return self.say(f"{plan.path(self.ws)} does not parse: {e}. /plan edit to fix it", ui.CRIT)
         if word == "edit":
@@ -718,6 +741,8 @@ class Repl:
             try:
                 new = plan.parse(reply.text or "", goal)
             except plan.PlanError as e2:
+                if self.ctx.incognito:
+                    return self.say(f"still not a usable plan ({e2}); incognito keeps no copy of it", ui.CRIT)
                 plan.path(self.ws).parent.mkdir(parents=True, exist_ok=True)
                 plan.path(self.ws).write_text(f"# Plan: {goal}\n\n{reply.text or answer}\n", encoding="utf-8")
                 return self.say(f"still not a usable plan ({e2}). Its text is in {plan.path(self.ws)}: "
@@ -729,6 +754,8 @@ class Repl:
         self.plan_menu()
 
     def plan_edit(self) -> None:
+        if self.ctx.incognito:
+            return self.say("/plan edit works on the plan file, and incognito writes none", ui.AMBER)
         path = plan.path(self.ws)
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)

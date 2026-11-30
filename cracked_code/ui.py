@@ -71,7 +71,7 @@ WAIT_PING = 15.0      # seconds a question may wait unanswered before it is sent
 ASK = None           # harness_input's line reader; the REPL swaps in prompt.ask (Shift+Tab, Ctrl+O)
 CHOOSE = None        # choose()'s arrow-key menu; the REPL swaps in prompt.choose
 PROMPT = ">_ "        # where you type: the REPL prompt and the box mid-task (was "you> " until 2026-11-12)
-MODES = None          # () -> {"LOCKED IN": bool, "ONE SHOT": bool, "AUTO CHECKLIST": bool}: the REPL sets it
+MODES = None          # () -> {"LOCKED IN": bool, "ONE SHOT": bool, "AUTO CHECKLIST": bool, "INCOGNITO": bool}: the REPL sets it
 MODE_CMDS: dict = {}  # "/lockedin" -> fn(arg) -> message: the switches, also typed mid-task
 LIVE = None           # live.Live while a task runs in a colour terminal: the spinner line and mid-task keys
 # Everything the colour terminal printed this session, as (kind, text): "all" always shows, "detail"
@@ -109,7 +109,7 @@ def mode(guard, prompt: bool = True) -> str:
 
 
 def modes_text(modes: dict) -> str:
-    """The three task modes, every one shown so on and off are both visible: ● NAME when on (neon), ○ name when off
+    """The task modes, every one shown so on and off are both visible: ● NAME when on (neon), ○ name when off
     (muted). The shapes differ too, so it reads without colour."""
     if not ON:
         return " · ".join(f"{name} {'on' if on else 'off'}" for name, on in modes.items())
@@ -204,7 +204,7 @@ def _esc(text: str, limit: int = 1500) -> str:
 
 def notify(html: str) -> None:
     """Send a Telegram HTML message in the background; never blocks, never raises. Escape parts with _esc."""
-    if TELEGRAM:
+    if TELEGRAM and "INCOGNITO" not in modes_on():  # incognito: the task and answer stay on this PC
         threading.Thread(target=_telegram_send, args=(html,), daemon=True).start()
 
 

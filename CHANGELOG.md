@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.7 (2026-11-30)
+
+- **`/incognito` keeps the conversation off the disk.** It used to turn the web tools off and nothing else. Now,
+  while it is on, nothing about the conversation is written: no session log in `.cracked/sessions/`, no prompt
+  history, no `plan.md`, and big tool output is cut to its head and tail instead of being saved to `.cracked/out/`
+  (the model runs the command again with `grep`, `head` or `tail`). Web search and fetch stay off, and no Telegram
+  pings are sent. Still written: the file snapshots `/undo` needs, files the model creates, and `/export`.
+- **It is a mode like the others.** INCOGNITO shows next to LOCKED IN, ONE SHOT and AUTO CHECKLIST in the banner, the
+  bar under the prompt and the live footer. `/incognito` takes `on` or `off` (or nothing, to switch), works mid-task,
+  and is saved as `incognito` in the config: new sessions start in it until you turn it off. `cracked --incognito`
+  starts one session in it without saving.
+- **Turning it off does not save the incognito turns.** That conversation stays unsaved; `/clear` starts one that is
+  saved again.
+- **`/forget`** clears the prompt history, on disk and in the running session.
+
 ## 0.1.6 (2026-11-30)
 
 - **Big folders: an edited file that has not changed is not snapshotted again.** Since 0.1.5 each edited file in a

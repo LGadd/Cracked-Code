@@ -12,7 +12,7 @@ below was installed from GitHub and tested against a real model. Linux gets more
 | Git for Windows | 2.53 (provides Git Bash, which runs the model's shell commands) |
 | uv | installs the `cracked` command |
 | Model server | Ollama 0.40.14 with `glm-5.3-flash:cloud` (Ollama Cloud) |
-| Cracked Code | 0.1.6, from `git+https://github.com/LGadd/Cracked-Code.git@v0.1.6` |
+| Cracked Code | 0.1.7, from `git+https://github.com/LGadd/Cracked-Code.git@v0.1.7` |
 
 What passed: a task that wrote `hello.py`, ran it in Git Bash and reported the output; `cracked -c` resuming that
 session; a second task that edited the file and ran it again; `/undo` putting the file back.
@@ -27,7 +27,7 @@ They worked in the 2026-11-13 port test and their code is covered by the offline
 2. Install Cracked Code:
 
    ```powershell
-   uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.6
+   uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.7
    ```
 
    This puts a real `cracked.exe` in `%USERPROFILE%\.local\bin` (run `uv tool update-shell` once if that folder is
@@ -60,7 +60,7 @@ Seen over SSH (OpenSSH server on Windows): Windows refused to follow the links t
 the real Python executable instead:
 
 ```powershell
-uv tool install --python "$env:LOCALAPPDATA\Python\bin\python.exe" git+https://github.com/LGadd/Cracked-Code.git@v0.1.6
+uv tool install --python "$env:LOCALAPPDATA\Python\bin\python.exe" git+https://github.com/LGadd/Cracked-Code.git@v0.1.7
 ```
 
 (`where python` lists the candidates; skip the `WindowsApps` one, which is the Store stub.)

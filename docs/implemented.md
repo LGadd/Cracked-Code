@@ -200,6 +200,14 @@ instead of sitting silent. Costs no context: it only shows the stream and the ca
 - **Sessions:** saved after every task to `.cracked/sessions/<time>.json` in the workspace (last 20,
   gitignored with the rest of `.cracked/`). `cracked -c` / `/resume` pick up the latest.
   One-shot `-p` runs are saved too.
+- **`/incognito`** (2026-11-30): besides web tools off, nothing about the conversation is written: no session
+  file (`Repl.private` is sticky, so turning it off does not save the incognito turns; `/clear` resets it), no
+  prompt history (`prompt.History.store_string`), no `plan.md` (`plan.PRIVATE`; `/plan` uses `ctx.plan`), and
+  `tools.spill` cuts big output instead of writing `.cracked/out`. Shown as INCOGNITO in `Repl.modes()`.
+  Still written: file snapshots for `/undo`, the model's own files (`.cracked/tmp`), `/export` when asked.
+  It is a saved switch like `/lockedin` (config `incognito`, so new sessions start in it); `--incognito` is one
+  session, not saved. `ui.notify` sends nothing while it is on.
+  `/forget` deletes the prompt history files and empties the session's copy.
 - **`/undo`:** every task starts with a `harness: before task N` snapshot; `/undo` restores the files
   to it (`safety.restore`: checkout + delete files added since, then a new commit, so the undone work
   stays in `git log`) and drops that task from the conversation. Repeatable. Commands' side effects
