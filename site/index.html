@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cracked Code: the fast coding agent for local models</title>
-<meta name="description" content="A small, fast coding agent for your terminal, built for Qwen3.8 Flash-Next on Strata. Same score as Claude Code and Qwen Code, faster, with 4–10× fewer tokens.">
+<meta name="description" content="A small, fast coding agent for your terminal, built for Qwen3.8 Flash-Next on Strata. Same score as Claude Code and Qwen Code, faster, with 4–8× fewer tokens.">
 <meta name="theme-color" content="#06090a">
 <meta property="og:title" content="Cracked Code">
 <meta property="og:description" content="The fast coding agent for local models. Same score, less waiting.">
@@ -70,7 +70,7 @@
   <!-- STATS -->
   <section class="stats wrap" aria-label="Key numbers">
     <div class="stat"><b>2.37×</b><span>faster than Qwen Code<br>on Qwen3.8, same tasks</span></div>
-    <div class="stat"><b>4–10×</b><span>fewer tokens than<br>Claude Code &amp; Qwen Code</span></div>
+    <div class="stat"><b>4–8×</b><span>fewer tokens than<br>Claude Code &amp; Qwen Code</span></div>
     <div class="stat"><b>68/68</b><span>checks passed, every run,<br>on 3 different models</span></div>
     <div class="stat"><b>~1.1k</b><span>tokens of fixed prompt.<br>Two small dependencies.</span></div>
   </section>
@@ -84,7 +84,6 @@
     <div class="bench">
       <div class="seg" role="group" aria-label="Choose a model">
         <button type="button" data-set="local" aria-pressed="true">Qwen3.8 · local GPU</button>
-        <button type="button" data-set="glm" aria-pressed="false">GLM 5.3 Flash · cloud</button>
         <button type="button" data-set="ds" aria-pressed="false">DeepSeek V4.1 Flash · cloud</button>
       </div>
       <div class="chart" id="chart">

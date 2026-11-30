@@ -54,7 +54,6 @@ if (term && !still) {
 // Benchmarks: switch model; bar widths are relative to the slowest harness.
 const DATA = {
   local: { rows: [[348, "326k"], [592, "1.43M"], [825, "1.74M"]], note: "<b>2.37× faster</b> than Qwen Code, <b>1.70×</b> faster than Claude Code." },
-  glm: { rows: [[126, "134k"], [144, "1.27M"], [359, "1.30M"]], note: "<b>2.85× faster</b> than Qwen Code. The closest race: <b>1.14×</b> faster than Claude Code." },
   ds: { rows: [[80, "159k"], [137, "1.10M"], [167, "1.31M"]], note: "<b>2.09× faster</b> than Qwen Code, <b>1.71×</b> faster than Claude Code. 80 s for all 11 tasks." },
 };
 const bars = [...document.querySelectorAll("#chart .bar")];

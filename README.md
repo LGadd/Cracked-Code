@@ -11,13 +11,13 @@ prompt, `pygments` for code colours), native tool calling, about 1,100 tokens of
 
 On a local GPU every prompt token costs reading time, so Cracked keeps the prompt lean and the turns few. On the
 same 11-task suite (68 checks), with the same model, every harness scored 68/68. Cracked was the fastest and used
-4–10× fewer tokens:
+4–8× fewer tokens:
 
-| Harness (median of 3 runs) | Qwen3.8 Flash-Next (Strata, local) | GLM 5.3 Flash (cloud) | DeepSeek V4.1 Flash (cloud) |
-|---|---|---|---|
-| **Cracked Code** | **348 s** · 326k tok | **126 s** · 134k tok | **80 s** · 159k tok |
-| Claude Code | 592 s · 1.43M tok | 144 s · 1.27M tok | 137 s · 1.10M tok |
-| Qwen Code | 825 s · 1.74M tok | 359 s · 1.30M tok | 167 s · 1.31M tok |
+| Harness (median of 3 runs) | Qwen3.8 Flash-Next (Strata, local) | DeepSeek V4.1 Flash (cloud) |
+|---|---|---|
+| **Cracked Code** | **348 s** · 326k tok | **80 s** · 159k tok |
+| Claude Code | 592 s · 1.43M tok | 137 s · 1.10M tok |
+| Qwen Code | 825 s · 1.74M tok | 167 s · 1.31M tok |
 
 The local runs were on one RTX 5070 Ti (16 GB) with Qwen3.8 Flash-Next IQ3_S. Cracked's local numbers are from
 2026-11-28 (default settings: LOCKED IN and auto checklist on, ONE SHOT off; Strata's DFlash2 drafter); everything
