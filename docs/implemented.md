@@ -343,6 +343,17 @@ list `skills/*.md` files and when to use them in `CRACKED.md`, and the model `re
    printed as `. snapshot <sha>` — `(None, None)` when there was nothing to commit, or
    `(None, reason)` when git refused something, which prints
    `. snapshot failed: <git's own message>`. It never fails quietly.
+   Since 2026-11-30 the unit is a **scope** (something with its own store), not the workspace:
+   `safety.start()` makes the workspace one `"whole"` scope when it fits `warn_mb`, and that is all there
+   is. Otherwise `tools.call` runs `safety.cover()` before a tool changes something: an edit makes a
+   `"file"` scope (store keyed by the file's path, its folder as work tree, everything else excluded);
+   a shell command that is not `plan.only_reads` makes a folder scope for each existing path it names
+   (`"whole"`, or `"files"` = own files, `/*/` excluded, when the tree is over the budget).
+   `snapshot_all` / `heads` / `restore_all` / `diff_all` run the per-store functions over every scope;
+   an undo record is `{scope: sha}`, and a scope first touched mid-task goes back to `SINCE` (its first
+   snapshot). Scopes may nest (a file edited, then its folder named by a command): `restore_all` does
+   outer scopes first, so the file's own, older copy wins. A scope's first snapshot is a commit even
+   when empty, so it can be undone to.
 2. Approvals (since 2026-11-03; the harness is given a task and does it): `read_file` never
    asks, anywhere. In manual mode `edit_file` asks, and `write_file` asks only when it would
    overwrite an existing file (new files and `append=true` don't); `a` remembers that file

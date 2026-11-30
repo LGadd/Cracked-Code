@@ -60,7 +60,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.4`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.5`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -97,7 +97,9 @@ Cracked runs shell commands **on your machine, unsandboxed**. The model can do a
 3. **Git snapshots:** before every turn the workspace is committed to a separate repo in
    `~/.local/share/cracked/snapshots/`, so your own git history stays clean. `/undo` and `/diff` use it. Images,
    video, audio, `node_modules/` (`snapshot_skip`) and files over 20 MB (`snapshot_max_mb`) are left out, so they
-   cannot be undone.
+   cannot be undone. In a folder over 1 GB (`warn_mb`: your home folder, a folder of projects) nothing is snapshotted
+   until a tool is about to change it: an edit backs up that one file, and a shell command that may write
+   snapshots the folders it names. A script that writes somewhere its command does not name is not undone there.
 
 There is no refusal layer, no persona and no values in the prompt. Point it at a project folder, not your home
 folder (it warns you), and use a VM or container for anything you can't afford to lose. `scripts/jail.sh` is the
@@ -205,6 +207,7 @@ All of them, with defaults, are in [docs/setup.md](docs/setup.md). The ones peop
 | `narrate` | `false` | one short "what I'm doing" line per turn, shown as `● …` |
 | `bell` | `true` | ring the terminal bell when a task ends or an approval waits |
 | `snapshot` | `true` | `false` turns snapshots off (no `/undo` or `/diff`) |
+| `warn_mb` | `1024` | a bigger folder is not snapshotted whole, only the files edited and the folders shell commands name; 0 = no limit |
 | `auto_think` | `true` | thinking at medium effort, capped per turn; `false` = the model's own default |
 | `max_turns` | `-1` | model round trips per task; -1 = no limit |
 

@@ -91,6 +91,15 @@ class LooksLikeWrite(unittest.TestCase):
                     "pip list", "lsblk -o NAME,TRAN", "echo \"x > y\""):
             self.assertFalse(plan.looks_like_write(cmd), cmd)
 
+    def test_only_known_readers_skip_the_snapshot(self):
+        # 2026-11-30: in a workspace over warn_mb a shell command snapshots the folders it names, unless it only reads
+        for cmd in ("ls -la", "cat a.py | grep def", "git log --oneline -5", "find . -name '*.py'", "cd src && rg -n foo .",
+                    "sed -n 1,5p f", "ls 2>/dev/null", "LANG=C sort x | uniq -c"):
+            self.assertTrue(plan.only_reads(cmd), cmd)
+        for cmd in ("python3 gen.py", "make", "rm x", "cat a > b", "sed -i s/a/b/ f", "git commit -am x", "ls; ./run.sh",
+                    "find . -delete", "timeout 5 ls", "npm test"):
+            self.assertFalse(plan.only_reads(cmd), cmd)
+
     def test_changes_ask(self):
         for cmd in ("rm x", "cat a > b", "echo x >> log", "ls; rm x", "find . -delete", "find . -exec rm {} +",
                     "git checkout main", "git commit -am x", "sort -o out in", "echo $(rm x)", "cat `rm x`",

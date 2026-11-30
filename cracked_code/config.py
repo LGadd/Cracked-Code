@@ -29,7 +29,7 @@ DEFAULTS = {
     "one_shot": False,     # ONE SHOT: the model makes the change and stops without running tests or checks, you test it; /oneshot switches it mid-session
     "auto_checklist": True,   # on by default since 2026-11-28 (benchmark: same median time, fewer tokens, steadier); a long task with no checklist (8 turns, or after a compaction) gets one, walked step by step; LOCKED IN's switch turns it on
     "compact_at": 0.4,     # auto-compact at this share of context
-    "warn_mb": 1024,       # ask before starting in a bigger workspace; 0 = never ask
+    "warn_mb": 1024,       # a bigger workspace (or ~) is not snapshotted whole: only the files edited and the folders shell commands name; 0 = no limit
     "narrate": False,      # ask for one "what I'm doing" line per turn (~15-25 tokens each); false = tool lines only
     "map": True,           # list the workspace's files (up to 150) in the system prompt, so the first turn need not explore
     "theme": "dark",       # terminal colours: dark, or light for a light background (the neon is unreadable on white)

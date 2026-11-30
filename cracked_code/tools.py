@@ -9,6 +9,7 @@ import difflib
 import itertools
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -848,6 +849,17 @@ def call(ctx: Ctx, name: str, arguments: str) -> str:
                     "approval." if ctx.researching else "Investigate mode is read only; suggest the change in your reply."))
     if ctx.incognito and name in WEB:
         return "ERROR: incognito mode: web tools are off. Work from the workspace and what you know."
+    with contextlib.suppress(Exception):  # a snapshot that cannot be made never stops the tool
+        # Only a workspace over warn_mb has anything to do here (safety.SCOPES): an edit backs up that file, a shell
+        # command that may write snapshots the folders it names and the workspace's own files.
+        if name in WRITERS and (name == "write_file" or ctx.guard.resolve(args["path"]).exists()):
+            safety.cover(ctx.workspace, ctx.guard.resolve(args["path"]), edit=True)
+        elif name == "run_shell" and not plan_mod.only_reads(cmd := str(args.get("command", ""))):
+            # shortcut: a script that writes into a folder its command does not name is not undone there.
+            # Upgrade: a sandbox (bwrap) that sees every write.
+            for word in (".", *re.findall(r"[^\s;&|<>()'\"=]+", cmd)):
+                if (p := ctx.guard.resolve(word)).exists():
+                    safety.cover(ctx.workspace, p, edit=False)
     try:
         result = tool.run(ctx, **args)
         # read_file already pages its output, and its source is a file on disk anyway.

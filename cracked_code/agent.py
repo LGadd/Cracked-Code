@@ -526,11 +526,11 @@ def _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats) -> str
 
     for turn in itertools.count(1) if max_turns < 1 else range(1, max_turns + 1):
         if snap:
-            sha, snap_err = safety.snapshot(ctx.workspace, f"harness: pre-turn {turn}")
-            if sha:
-                say(f". snapshot {sha}")
-            elif snap_err:
-                say(f". snapshot failed: {snap_err}")
+            for sha, snap_err in safety.snapshot_all(ctx.workspace, f"harness: pre-turn {turn}"):
+                if sha:
+                    say(f". snapshot {sha}")
+                elif snap_err:
+                    say(f". snapshot failed: {snap_err}")
 
         _follow_config(ctx, say)
         # Typed mid-task: no steering (2026-11-29, the user's call: to correct the model, Esc/Ctrl+C and say so).

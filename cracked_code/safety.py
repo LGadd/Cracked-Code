@@ -19,6 +19,15 @@ from . import config, ui
 SNAPSHOT = True  # config `snapshot`
 MAX_MB = config.DEFAULTS["snapshot_max_mb"]  # config `snapshot_max_mb`: bigger files stay out of the snapshots; 0 = no limit
 SKIP: list[str] = list(config.DEFAULTS["snapshot_skip"])  # config `snapshot_skip`: gitignore patterns kept out
+BUDGET_MB = config.DEFAULTS["warn_mb"]  # config `warn_mb`: a workspace over this is not snapshotted whole, only what is worked on; 0 = no limit
+# A scope is something with its own snapshot store. A workspace within the budget is one scope, "whole", and that is
+# all there is. In a bigger one (~, a folder of projects) nothing is snapshotted until a tool is about to change it:
+# an edit makes a "file" scope (that one file), a shell command that may write makes a folder scope for each folder
+# it names ("whole", or "files" = the folder's own files when its tree is over the budget).
+SCOPES: dict[str, str] = {}  # this session's scopes: path -> "whole" | "files" | "file"
+SINCE: dict[str, str] = {}   # scope -> its first snapshot this session: what /diff compares with, and where /undo
+                             # takes a scope that a task was the first to touch
+_WS: Path | None = None      # the workspace SCOPES belongs to
 
 # Refused outright. This list is deliberately short: the harness has no opinion
 # about what the model is allowed to work on, it only blocks the unrecoverable.
@@ -134,46 +143,133 @@ class Guard:
         return None
 
 
-def home_warning(workspace: Path) -> str | None:
-    """Warn (startup asks [y/N]) when the workspace is the home folder or /.
+def fits(folder: Path, own: bool = False) -> bool:
+    """True when the folder's tree (own: just its own files) is within the budget. Stops counting at the limit."""
+    limit, total = BUDGET_MB * 1024 * 1024, 0
+    if limit <= 0:
+        return True
+    names = [p for p in SKIP if "/" not in p]  # file patterns (*.mp4) stay out of the snapshot, so out of the count
+    for rel, size in _files(folder, "files" if own else "whole"):
+        total += 0 if _too_big(size) or any(fnmatch.fnmatch(os.path.basename(rel), p) for p in names) else size
+        if total > limit:
+            return False
+    return True
 
-    SSH logins start in ~, so a bare `cracked` there hung for minutes staging 38 GB (2026-11-03).
-    """
-    ws = workspace.resolve()
-    if ws == Path.home().resolve():
-        return f"{ws} is your home folder, not a project: every turn will snapshot it."
-    if ws == Path(ws.anchor):
-        return f"{ws} is the filesystem root, not a project: every turn will snapshot it."
-    return None
+
+def start(workspace: Path) -> bool:
+    """Begin a session's scopes. True: the workspace fits the budget and is snapshotted whole every turn.
+    False: it is too big for that (SSH logins start in ~, and a bare `cracked` there hung for minutes staging
+    38 GB, 2026-11-03), so files and folders are snapshotted from the moment a tool is about to change them."""
+    global _WS
+    _WS = workspace
+    SCOPES.clear(), SINCE.clear()
+    if fits(workspace):
+        SCOPES[str(workspace)] = "whole"
+    return bool(SCOPES)
 
 
-def _files(workspace: Path):
-    """(path relative to the workspace, bytes) of every file, skipping .git, .cracked and the snapshot
-    store (inside the workspace when that is ~); symlinks not followed."""
-    own = str(store(workspace))
+def scopes(workspace: Path) -> dict[str, str]:
+    if workspace != _WS:
+        start(workspace)
+    return SCOPES
+
+
+def scope_for(workspace: Path, path: Path, edit: bool) -> str | None:
+    """The scope that covers a change to `path`, made active if it is new.
+
+    edit (a file tool is about to change `path`): that file. Otherwise (a shell command names `path`): its folder,
+    whole when the tree fits the budget, else the folder's own files. None: outside the workspace, in .cracked
+    (never snapshotted), or a folder whose own files are over the budget too."""
+    target = path if edit or path.is_dir() else path.parent
+    if (target != workspace and workspace not in target.parents) or ".cracked" in target.parts:
+        return None
+    for scope, kind in scopes(workspace).items():
+        s = Path(scope)
+        if s == target or (kind == "whole" and s in target.parents) or (kind == "files" and edit and s == target.parent):
+            return scope
+    kind = "file" if edit else "whole" if fits(target) else "files" if fits(target, own=True) else None
+    if kind:
+        SCOPES[str(target)] = kind
+    return str(target) if kind else None
+
+
+def _snap(scope: str, note: str) -> tuple[str | None, str | None]:
+    result = snapshot(Path(scope), note)
+    if scope not in SINCE and (sha := head(Path(scope))):
+        SINCE[scope] = sha
+    return result
+
+
+def cover(workspace: Path, path: Path, edit: bool) -> None:
+    """Before a tool changes `path`: if no scope covers it yet, make one and snapshot it as it is now."""
+    known = set(scopes(workspace))
+    scope = scope_for(workspace, path, edit) if SNAPSHOT else None
+    if scope and scope not in known:
+        _tree(Path(scope)).mkdir(parents=True, exist_ok=True)  # write_file is about to make it; git needs it there
+        _snap(scope, "harness: before the first change here")
+
+
+def snapshot_all(workspace: Path, note: str) -> list[tuple[str | None, str | None]]:
+    """snapshot() of every active scope.
+    shortcut: a few git calls per scope per turn (about 15 ms each), fine for the tens of files a session edits.
+    Upgrade: skip a file scope whose size and mtime have not changed, if a session ever holds hundreds."""
+    return [_snap(scope, note) for scope in list(scopes(workspace))]
+
+
+def heads(workspace: Path) -> dict[str, str]:
+    """scope -> its last snapshot: what /undo goes back to."""
+    return {scope: sha for scope in scopes(workspace) if (sha := head(Path(scope)))}
+
+
+def _bases(workspace: Path, shas: dict[str, str]):
+    """(scope, the sha to go back to): from `shas`, or the scope's first snapshot when it was made after them.
+    Outer scopes first: a file edited before a shell command made a scope of its folder has the older, truer
+    copy in its own scope, and restoring it last lets that one win."""
+    for scope in sorted(scopes(workspace), key=len):
+        if sha := shas.get(scope) or SINCE.get(scope):
+            yield scope, sha
+
+
+def restore_all(workspace: Path, shas: dict[str, str]) -> str:
+    """/undo: restore() every active scope to where `shas` (from heads()) had it."""
+    done = [(scope, restore(Path(scope), sha)) for scope, sha in _bases(workspace, shas)]
+    if len(done) == 1:
+        return done[0][1]
+    return "; ".join(f"{os.path.relpath(scope, workspace)}: {r}" for scope, r in done) or "nothing snapshotted was changed"
+
+
+def diff_all(workspace: Path, shas: dict[str, str], *fmt: str) -> list[tuple[str, str]]:
+    """(scope, `git diff *fmt` since `shas`) for every active scope that changed. Paths are relative to the scope's folder."""
+    out = [(scope, git(Path(scope), "diff", *fmt, sha, "HEAD").stdout) for scope, sha in _bases(workspace, shas)]
+    return [(scope, text) for scope, text in out if text.strip()]
+
+
+def _tree(scope: Path) -> Path:
+    """The folder a scope's paths are relative to: the scope itself, or a "file" scope's folder."""
+    return scope.parent if SCOPES.get(str(scope)) == "file" else scope
+
+
+def _files(scope: Path, kind: str | None = None):
+    """(path relative to the scope's folder, bytes) of every file in it, skipping .git, .cracked and the snapshot
+    stores (inside the workspace when that is ~); symlinks not followed."""
+    kind = kind or SCOPES.get(str(scope), "whole")
+    if kind == "file":
+        with contextlib.suppress(OSError):
+            yield scope.name, os.lstat(scope).st_size
+        return
+    own = str(store(scope).parent)
     # plain folder patterns in snapshot_skip (node_modules/, .venv/) are never staged, so not walked either
     skip = {".git", ".cracked"} | {p[:-1] for p in SKIP if p.endswith("/") and not any(c in p[:-1] for c in "/*?[\\")}
-    for root, dirs, names in os.walk(workspace):
-        dirs[:] = [d for d in dirs if d not in skip and os.path.join(root, d) != own]
+    for root, dirs, names in os.walk(scope):
+        dirs[:] = [] if kind == "files" else [d for d in dirs if d not in skip and os.path.join(root, d) != own]
         for n in names:
             p = os.path.join(root, n)
             with contextlib.suppress(OSError):
-                yield os.path.relpath(p, workspace), os.lstat(p).st_size
+                yield os.path.relpath(p, scope), os.lstat(p).st_size
 
 
 def _too_big(size: int) -> bool:
     return 0 < MAX_MB * 1024 * 1024 < size
-
-
-def workspace_size(workspace: Path) -> tuple[int, int]:
-    """(bytes, files) the snapshot will cover: files over snapshot_max_mb or matching snapshot_skip are left out.
-
-    Ignores .gitignore, so it can overstate what the snapshot will stage.
-    """
-    names = [p for p in SKIP if "/" not in p]  # file patterns (*.png); folder ones are not walked at all
-    sizes = [s for rel, s in _files(workspace)
-             if not _too_big(s) and not any(fnmatch.fnmatch(os.path.basename(rel), p) for p in names)]
-    return sum(sizes), len(sizes)
 
 
 def store(workspace: Path) -> Path:
@@ -189,11 +285,16 @@ def _exclude(workspace: Path) -> None:
     Done before `git add`, which would otherwise read every byte of a 20 GB model to hash it."""
     big = [rel for rel, s in _files(workspace) if _too_big(s)]
     # gitignore syntax: escape the glob characters so each line matches exactly one path
-    lines = ["/" + "".join("\\" + c if c in "\\*?[!# " else c for c in rel) for rel in big if "\n" not in rel]
+    def lit(rel: str) -> str:
+        return "/" + "".join("\\" + c if c in "\\*?[!# " else c for c in rel)
+
+    lines = [lit(rel) for rel in big if "\n" not in rel]
     (store(workspace) / "info").mkdir(exist_ok=True)
     # both resolved: a symlink, or a Windows short name (C:\Users\RUNNER~1) on one side, must not hide the match
-    s, w = store(workspace).resolve(), workspace.resolve()
+    s, w = store(workspace).parent.resolve(), _tree(workspace).resolve()  # every scope's store, not only this one's
     own = [f"/{s.relative_to(w).as_posix()}/"] if s.is_relative_to(w) else []
+    # a folder's own files: no subfolders. One file: nothing else in its folder
+    own += {"files": ["/*/"], "file": ["/*", "!" + lit(workspace.name)]}.get(SCOPES.get(str(workspace)), [])
     (store(workspace) / "info" / "exclude").write_text("\n".join(SKIP + own + lines) + "\n", encoding="utf-8")
     if held := git(workspace, "ls-files", "-z", "-ci", "--exclude-standard").stdout:
         git(workspace, "--literal-pathspecs", "rm", "--cached", "-q", "--ignore-unmatch",
@@ -224,11 +325,14 @@ def snapshot(workspace: Path, note: str) -> tuple[str | None, str | None]:
     # left behind mid-run) makes git add exit non-zero; everything else stages.
     add = git(workspace, "add", "-A", "--ignore-errors")
     if not git(workspace, "diff", "--cached", "--name-only").stdout.strip():
-        # A repeated warning beats a silent hole in the safety net.
-        return None, (why(add) or "git add failed") if add.returncode else None
+        if add.returncode:  # A repeated warning beats a silent hole in the safety net.
+            return None, why(add) or "git add failed"
+        if head(workspace):
+            return None, None
+    # --allow-empty: an empty folder's first snapshot is still a commit, so /undo can go back to "nothing here yet"
     commit = git(
         workspace, "-c", "user.name=harness", "-c", "user.email=harness@localhost",
-        "commit", "-q", "-m", note,
+        "commit", "-q", "--allow-empty", "-m", note,
     )
     if commit.returncode:
         return None, why(commit) or why(add)
@@ -236,8 +340,9 @@ def snapshot(workspace: Path, note: str) -> tuple[str | None, str | None]:
 
 
 def git(workspace: Path, *args: str, **kw) -> subprocess.CompletedProcess:
-    """git on the snapshot store, with the workspace as its working tree."""
-    return subprocess.run(["git", "-C", str(workspace), f"--git-dir={store(workspace)}", f"--work-tree={workspace}", *args],
+    """git on the snapshot store of `workspace` (any scope), with its folder as the working tree."""
+    tree = _tree(workspace)
+    return subprocess.run(["git", "-C", str(tree), f"--git-dir={store(workspace)}", f"--work-tree={tree}", *args],
                           capture_output=True, text=True, **kw)
 
 
@@ -259,14 +364,14 @@ def restore(workspace: Path, sha: str) -> str:
     snapshot(workspace, "harness: before undo")
     added = git(workspace, "diff", "--name-only", "--diff-filter=A", sha, "HEAD").stdout.split("\n")
     r = git(workspace, "checkout", sha, "--", ".")
-    if r.returncode:
+    if r.returncode and git(workspace, "ls-tree", "--name-only", sha).stdout.strip():  # an empty snapshot has nothing to check out
         return "ERROR: " + " ".join((r.stderr or r.stdout).split())
     for rel in filter(None, added):  # files created since sha: checkout leaves them, undo removes them
         with contextlib.suppress(OSError):
-            p = workspace / rel
+            p = _tree(workspace) / rel
             p.unlink()
-            for parent in p.parents:  # and folders the task made for them, once empty
-                if parent == workspace or any(parent.iterdir()):
+            for parent in p.parents:  # and folders the task made for them, once empty (a "file" scope: up to the workspace)
+                if parent in (workspace, _WS) or any(parent.iterdir()):
                     break
                 parent.rmdir()
     sha_new, err = snapshot(workspace, f"harness: undo to {sha[:7]}")
@@ -275,11 +380,3 @@ def restore(workspace: Path, sha: str) -> str:
     if not sha_new:
         return "nothing to undo: the files were already as they were"
     return git(workspace, "diff", "--shortstat", "HEAD~1", "HEAD").stdout.strip() or "restored"
-
-
-def diff(workspace: Path, since: str) -> tuple[str, str]:
-    """(stat, patch) of everything changed since `since`, snapshotting the present first."""
-    snapshot(workspace, "harness: /diff")
-    stat = git(workspace, "diff", "--stat", since, "HEAD").stdout.rstrip()
-    patch = git(workspace, "diff", since, "HEAD").stdout
-    return stat, patch

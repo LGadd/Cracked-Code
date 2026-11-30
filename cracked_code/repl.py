@@ -158,13 +158,13 @@ def new_session(ws: Path) -> Path:
     return sessions_dir(ws) / f"{datetime.datetime.now():%Y-%m-%d_%H%M%S}.json"
 
 
-def save_session(path: Path, model: str, messages: list[dict], undo: list, since: str | None) -> None:
+def save_session(path: Path, model: str, messages: list[dict], undo: list, since: dict | None, scopes: dict | None = None) -> None:
     """Written after every task (and on interrupt), so a crash or Ctrl-D loses nothing."""
     if len(messages) < 2:  # only the system prompt: nothing to keep
         return
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps({"model": model, "saved": datetime.datetime.now().isoformat(timespec="seconds"),
-                               "since": since, "undo": undo, "messages": messages}), encoding="utf-8")
+                               "since": since, "scopes": scopes, "undo": undo, "messages": messages}), encoding="utf-8")
     tmp.replace(path)
     for old in sorted(path.parent.glob("*.json"))[:-KEEP_SESSIONS]:
         old.unlink(missing_ok=True)
@@ -272,12 +272,11 @@ def marks(line: str, ws: Path, first: bool) -> list[tuple[str, str]]:
 
 # ------------------------------------------------------------------------- the REPL
 class Repl:
-    def __init__(self, args, cfg, ctx, model, messages, watching, since: str | None):
+    def __init__(self, args, cfg, ctx, model, messages, watching):
         self.args, self.cfg, self.ctx, self.model, self.messages = args, cfg, ctx, model, messages
         self.watching = watching
         self.ws = ctx.workspace
-        self.since = since              # snapshot at session start: /diff compares against it
-        self.undo: list[list] = []      # [len(messages) before the task, snapshot sha before it]
+        self.undo: list[list] = []      # [len(messages) before the task, {scope: snapshot sha before it}]
         self.session = new_session(self.ws)
         self.last_answer = ""
         self.started = datetime.datetime.now()
@@ -422,9 +421,9 @@ class Repl:
 
     def run_task(self, task: str | None) -> str:
         """One task; None runs (or carries on) ctx.plan instead. Returns the answer."""
-        safety.snapshot(self.ws, f"harness: before task {len(self.undo) + 1}")
+        safety.snapshot_all(self.ws, f"harness: before task {len(self.undo) + 1}")
         self.ctx.snapped = True
-        self.undo.append([len(self.messages), safety.head(self.ws)])
+        self.undo.append([len(self.messages), safety.heads(self.ws)])
         p = self.ctx.plan
         if task is not None and p is not None and p.source == "model" and p.state == "running":
             p.state = "draft"  # a new ask pauses the model's own checklist; /plan picks it up again
@@ -470,17 +469,17 @@ class Repl:
         """Telegram: what was asked, how long, files changed since the task's own snapshot, the closing reply."""
         if not ui.TELEGRAM:
             return
-        numstat, before = "", self.undo[-1][1] if self.undo else None
-        if before:
-            safety.snapshot(self.ws, "harness: after task")  # the changes are in the store, so git can count them
-            numstat = safety.git(self.ws, "diff", "--numstat", before, "HEAD").stdout
+        numstat = ""
+        if self.undo:
+            safety.snapshot_all(self.ws, "harness: after task")  # the changes are in the store, so git can count them
+            numstat = "".join(text for _, text in safety.diff_all(self.ws, self.undo[-1][1], "--numstat"))
         p = self.ctx.plan
         ui.notify(ui.done_message(task if task is not None else f"the plan: {p.goal}" if p is not None else "the plan",
                                   answer, seconds, numstat))
 
     def save(self) -> None:
         try:
-            save_session(self.session, self.model.model, self.messages, self.undo, self.since)
+            save_session(self.session, self.model.model, self.messages, self.undo, safety.SINCE, safety.SCOPES)
         except OSError as e:
             ui.out(ui.paint(f"could not save the session: {e}", ui.CRIT))
 
@@ -543,10 +542,9 @@ class Repl:
             return self.say("nothing to undo in this session", ui.MUTED)
         index, sha = self.undo.pop()
         task = text_of(self.messages[index]) if index < len(self.messages) else ""
-        if not sha:
-            return self.say("cannot undo: snapshots are off (snapshot = false in the config, or [s] at the size warning)" if not safety.SNAPSHOT else
-                            "cannot undo: there was no snapshot before that task (see `. snapshot failed`)", ui.CRIT)
-        result = safety.restore(self.ws, sha)
+        if not safety.SNAPSHOT:
+            return self.say("cannot undo: snapshots are off (snapshot = false in the config)", ui.CRIT)
+        result = safety.restore_all(self.ws, sha)
         del self.messages[index:]
         self.save()
         self.say(f"undone: {task.splitlines()[0][:80] if task else 'the last task'}", ui.NEON)
@@ -554,14 +552,17 @@ class Repl:
                  "Changes outside the workspace (installs, services) are not undone.", ui.MUTED)
 
     def cmd_diff(self, _arg: str) -> None:
-        if not self.since:
-            return self.say("snapshots are off (snapshot = false in the config, or [s] at the size warning)" if not safety.SNAPSHOT else
-                            "no session-start snapshot to compare with", ui.CRIT)
-        stat, patch = safety.diff(self.ws, self.since)
-        if not stat:
+        if not safety.SNAPSHOT:
+            return self.say("snapshots are off (snapshot = false in the config)", ui.CRIT)
+        safety.snapshot_all(self.ws, "harness: /diff")
+        stats = safety.diff_all(self.ws, {}, "--stat")  # {}: every scope since its first snapshot this session
+        if not stats:
             return self.say("no file changes this session", ui.MUTED)
-        ui.out(stat)
-        ui.out(ui.diff(patch, max_lines=400))
+        for scope, stat in stats:
+            if scope != str(self.ws):
+                self.say(f"{scope}:", ui.MUTED)
+            ui.out(stat.rstrip())
+        ui.out(ui.diff("".join(patch for _, patch in safety.diff_all(self.ws, {})), max_lines=400))
 
     def cmd_clear(self, _arg: str) -> None:
         self.save()
@@ -583,8 +584,13 @@ class Repl:
     def resume(self, path: Path) -> None:
         data = load_session(path)
         self.messages[1:] = data["messages"][1:]  # keep today's system prompt
-        self.undo = data.get("undo") or []
-        self.since = data.get("since") or self.since
+        # sessions saved before 2026-11-30 have one sha where there is now {scope: sha}
+        one = lambda sha: sha if isinstance(sha, dict) else {str(self.ws): sha} if sha else {}
+        self.undo = [[i, one(sha)] for i, sha in data.get("undo") or []]
+        # true / false: sessions saved on 2026-11-30 before scopes had names
+        safety.scopes(self.ws).update({k: v if isinstance(v, str) else "files" if v else "whole"
+                                       for k, v in (data.get("scopes") or {}).items()})
+        safety.SINCE.update(one(data.get("since")))
         self.session = path
         tasks = [text_of(m) for m in self.messages if m["role"] == "user"]
         answers = [text_of(m) for m in self.messages if m["role"] == "assistant" and not m.get("tool_calls")]

@@ -130,7 +130,7 @@ class Commands(unittest.TestCase):
         args = SimpleNamespace(context=1000, compact_at=0.5, max_turns=-1, base_url="http://127.0.0.1:9/v1")
         self.msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "fix it"},
                      {"role": "assistant", "content": "fixed"}]
-        self.r = repl.Repl(args, {"vision": "auto"}, ctx, SimpleNamespace(model="m"), self.msgs, None, None)
+        self.r = repl.Repl(args, {"vision": "auto"}, ctx, SimpleNamespace(model="m"), self.msgs, None)
         self.said = []
         self.r.say = lambda text, rgb=None: self.said.append(text)
 
@@ -297,6 +297,13 @@ class Commands(unittest.TestCase):
                 mock.patch.object(self.r, "save"), mock.patch.object(self.r, "setup_prompt"):
             self.r.loop()
         self.assertTrue(any("did you mean /clear?" in s for s in self.said))
+
+    def test_resume_reads_a_session_saved_before_scopes(self):
+        p = repl.sessions_dir(self.ws) / "2026-11-04_000000.json"
+        repl.save_session(p, "m", self.msgs, [[1, "abc"]], "abc")  # one sha each, as saved before 2026-11-30
+        self.r.resume(p)
+        self.assertEqual(self.r.undo, [[1, {str(self.ws): "abc"}]])
+        self.assertEqual(safety.SINCE, {str(self.ws): "abc"})
 
     def test_undo_with_nothing_to_undo(self):
         self.r.cmd_undo("")

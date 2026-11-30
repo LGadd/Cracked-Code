@@ -238,6 +238,23 @@ REDIRECT = re.compile(r"(?<![0-9&])>(?!&)|[0-9]>(?!&)")  # > file, >> file, 2> f
 SPLIT = re.compile(r"&&|\|\||\$\(|[;|\n()`&]")
 
 
+READERS = {"cat", "ls", "grep", "egrep", "fgrep", "rg", "head", "tail", "wc", "stat", "file", "diff", "tree", "pwd", "echo",
+           "printf", "which", "du", "df", "sort", "uniq", "cut", "nl", "find", "git", "cd", "sed", "jq", "test", "[", "true",
+           "basename", "dirname", "realpath", "date"}
+
+
+def only_reads(command: str) -> bool:
+    """True when every command in the line is a known reader and nothing in it looks like a write: no snapshot is
+    needed before it. Anything else (python3 x.py, make, an unknown program) may write."""
+    if looks_like_write(command):  # a redirect, sed -i, find -delete, git commit...
+        return False
+    for segment in SPLIT.split(command):
+        words = [w for w in segment.split() if "=" not in w]
+        if words and words[0].rsplit("/", 1)[-1] not in READERS:
+            return False
+    return True
+
+
 def looks_like_write(command: str) -> bool:
     """While researching in manual mode: True when a command looks like it changes something (a redirect into a file,
     rm/mv/cp/mkdir..., sed -i, git commit, a package install, sudo), so it asks; everything else runs unasked.

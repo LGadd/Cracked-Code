@@ -156,8 +156,22 @@ class FileTools(unittest.TestCase):
         self.assertIn("bad arguments", out)
 
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_over_the_budget_an_edit_backs_up_the_file_and_a_writing_shell_command_its_folder(self):
+        # 2026-11-30: in a workspace over warn_mb nothing is snapshotted until a tool is about to change it
+        for rel in ("a/x.txt", "a/other.txt", "b/y.txt", "c/z.txt"):
+            (self.ws / rel).parent.mkdir(exist_ok=True)
+            (self.ws / rel).write_bytes(b"x" * 1500)
+        with mock.patch.dict("os.environ", {"XDG_DATA_HOME": f"{self.ws}/.data"}), \
+                mock.patch.object(safety, "BUDGET_MB", 2000 / 1024 / 1024):
+            self.assertFalse(safety.start(self.ws))
+            tools.call(self.ctx, "write_file", '{"path": "a/x.txt", "content": "new"}')
+            tools.call(self.ctx, "run_shell", '{"command": "cat c/z.txt | head -1; ls c"}')  # only reads: nothing
+            self.assertEqual(safety.SCOPES, {str(self.ws / "a" / "x.txt"): "file"})
+            tools.call(self.ctx, "run_shell", '{"command": "rm b/y.txt"}')
+            self.assertEqual(safety.git(self.ws / "a" / "x.txt", "show", "HEAD:x.txt").stdout, "x" * 1500)
+            self.assertEqual(safety.git(self.ws / "b", "show", "HEAD:y.txt").stdout, "x" * 1500)
+            self.assertEqual(safety.SCOPES, {str(self.ws / "a" / "x.txt"): "file", str(self.ws): "files",
+                                             str(self.ws / "b"): "whole"})  # the shell runs in the workspace: its own files
 
 
 class Incognito(unittest.TestCase):
@@ -386,3 +400,7 @@ class ShellJobs(unittest.TestCase):
         self.assertEqual(tools.jobs_command(""), "no shell commands running")
         self.assertIn("nothing to kill", tools.jobs_command("kill 99"))
         self.assertIn("/jobs kill", tools.jobs_command("what"))
+
+
+if __name__ == "__main__":
+    unittest.main()

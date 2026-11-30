@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.5 (2026-11-30)
+
+- **Big folders start at once.** Starting in your home folder, or any folder over `warn_mb` (1 GB), used to ask
+  `[y/N/s]` and then snapshot everything, or nothing. Now there is no question, and nothing is snapshotted until a
+  tool is about to change it:
+  - an edit (`write_file`, `edit_file`, `replace_def`, `delete_file`) backs up that one file;
+  - a shell command that may write snapshots each folder it names, and the folder's own files where you started.
+    Commands that only read (`cat`, `ls`, `grep`, `git log`…) snapshot nothing.
+
+  `/undo` and `/diff` cover all of it. A project within `warn_mb` works as before: everything, every turn.
+  The limit: in a big folder, a script that writes into a folder its command does not name is not undone.
+- **`warn_mb` changed meaning**: it no longer asks a question, it is the size above which a folder is not snapshotted
+  whole. `0` = no limit. The `s` answer (start without snapshots) is gone; `snapshot = false` still turns them off.
+- **The first task in an empty folder can be undone.**
+
 ## 0.1.4 (2026-11-30)
 
 Less wasted work. On the benchmark suite (Qwen3.8 on Strata, defaults, 3 runs) the median went from 348 s and 326k

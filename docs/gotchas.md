@@ -55,14 +55,21 @@ Qwen3.8-Flash-Next IQ3_S on Strata, RTX 5070 Ti).
 - **`run_shell` is not approval-gated**, only deny-listed. So "delete always asks" covers
   `delete_file` only: `rm` through the shell never asks. `rm -rf ./build` inside the
   workspace runs without asking. The git snapshot, not a prompt, is the safety net there.
-- **Starting in `~` or `/` asks first.** The snapshot `git add -A`s the whole workspace, and
-  an SSH login starts in `~`: a bare `cracked` there sat silent for minutes staging 38 GB into
-  `~/.git` before the model was ever called (2026-11-03). Now it measures the folder (~4 s for
-  a 25 GB home) and asks `[y/N]`; with no terminal to ask on it exits 2 unless `--yes`. Any other
-  workspace over `warn_mb` (default 1024) asks too; `--yes` or no terminal only warns, and
-  `warn_mb = 0` turns it off. Answering `s` starts without snapshots for that session (no `/undo`, `/diff`).
+- **A workspace over `warn_mb` (`~`, a folder of projects) is not snapshotted whole.** The snapshot
+  `git add -A`s its folder, and an SSH login starts in `~`: a bare `cracked` there sat silent for minutes
+  staging 38 GB before the model was ever called (2026-11-03). Until 2026-11-30 it asked `[y/N/s]`. Now it
+  starts at once, prints `. snapshots: …`, and snapshots nothing until a tool is about to change something:
+  - an edit tool backs up **that one file** (its own small store);
+  - a shell command that may write snapshots **each folder it names** and the workspace's own files. A named
+    file counts as its folder. A folder whose tree is over `warn_mb` (default 1024) keeps only its own files;
+    one whose own files are over it too is left alone. Known readers (`cat`, `ls`, `grep`, `git log`…,
+    `plan.only_reads`) snapshot nothing.
+
+  `/undo` and `/diff` cover every one of these "scopes". `warn_mb = 0`: no limit, everything whole.
+  **The limit:** in a big workspace a script that writes into a folder its command does not name
+  (`python3 gen.py` writing to `../out/`) is not undone. A workspace within `warn_mb` is one whole scope,
+  where everything a command changes is caught.
   The size leaves out `snapshot_skip` and over-`snapshot_max_mb` files but ignores `.gitignore`, so it can overstate what is staged.
-  The first snapshot runs at startup, after a `. snapshotting N files…` line when it is big.
 - **Snapshots happen at the start of a turn**, so the damage from the *last* turn is not
   committed until the next one. `git status` in the workspace shows uncommitted state;
   The snapshot repo is not the workspace's: `git --git-dir ~/.local/share/cracked/snapshots/<hash>

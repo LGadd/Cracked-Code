@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--compact-at", type=float, default=cfg["compact_at"],
                     help="Auto-compact when a turn uses this share of --context.")
     ap.add_argument("--warn-mb", type=int, default=cfg["warn_mb"],
-                    help="Ask before starting in a workspace bigger than this many MB; 0 never asks.")
+                    help="A workspace bigger than this many MB is not snapshotted whole, only the files edited and the folders shell commands name; 0 = no limit.")
     ap.add_argument("--yes", action="store_true", help="Start in Fuck It Mode: answer every approval with yes.")
     ap.add_argument("--image", action="append", default=[], metavar="PATH",
                     help="Attach an image to the task (repeatable).")
@@ -108,32 +108,9 @@ def main(argv: list[str] | None = None) -> int:
     ws = Path(args.workspace).resolve()
     safety.SNAPSHOT, safety.MAX_MB, safety.SKIP = cfg["snapshot"], cfg["snapshot_max_mb"], cfg["snapshot_skip"]
     tools.SHELL_TIMEOUT_MAX = cfg["shell_timeout_max"]
-    home_warn = safety.home_warning(ws)
     ws.mkdir(parents=True, exist_ok=True)
-    if home_warn:  # measuring ~ takes seconds; say why it is quiet
-        print(ui.paint(f"measuring {ws} …", ui.MUTED), file=sys.stderr, flush=True)
-    size, nfiles = safety.workspace_size(ws)
-    big = 0 < args.warn_mb * 1024 * 1024 < size  # warn_mb 0: the dashboard checks the workspace itself
-    if big or home_warn:
-        warn = (f"{home_warn} " if home_warn else "") + (
-                f"This workspace is {ui.human(size)} ({nfiles} files). Every turn starts with a git "
-                f"snapshot of it, and the first one can take a while.")
-        if sys.stdin.isatty() and not args.yes:
-            try:
-                ok = input(ui.paint(warn + " Are you sure you would like to proceed? "
-                                    "[y]es / [n]o / [s]tart without snapshots (no /undo or /diff) [y/N/s] ", ui.AMBER))
-            except (EOFError, KeyboardInterrupt):
-                ok = ""
-            if ok.strip().lower() in ("s", "skip"):
-                safety.SNAPSHOT = big = home_warn = False  # this session only; nothing to snapshot, so no "snapshotting…" line
-            elif ok.strip().lower() not in ("y", "yes"):
-                print("not started.", file=sys.stderr)
-                return 1
-        elif home_warn and not args.yes:  # no terminal to ask on: ~ or / needs an explicit --yes
-            print(f"{warn} Not started: no terminal to ask on; pass --yes to proceed.", file=sys.stderr)
-            return 2
-        else:  # --yes, or a big project with no terminal to ask on: say so and carry on
-            print(f"warning: {warn}", file=sys.stderr)
+    safety.BUDGET_MB = args.warn_mb
+    whole = safety.start(ws)
     if args.image and not vision:
         print(f"warning: --image given but images are off for {args.model} ({args.base_url} doesn't say it takes them; "
               f'vision = "on" in the config turns them on); the files will be attached anyway and the server may reject them.', file=sys.stderr)
@@ -172,20 +149,21 @@ def main(argv: list[str] | None = None) -> int:
     if loaded:
         ui.out(ui.line(". instructions: " + ", ".join(loaded)))
 
+    if not whole and safety.SNAPSHOT:
+        ui.out(ui.line(f". snapshots: {ws} is over {args.warn_mb} MB, so only what the tools change is snapshotted (edited files, folders shell commands name)"))
     # Take the first (slow) snapshot now, visibly, rather than silently after the first task.
-    if big or home_warn:
-        ui.out(ui.line(f". snapshotting {nfiles} files…"))
     try:
-        sha, snap_err = safety.snapshot(ws, "harness: session start")
+        snaps = safety.snapshot_all(ws, "harness: session start")
     except KeyboardInterrupt:
         print("\nsnapshot interrupted: not started.", file=sys.stderr)
         return 130
-    if snap_err:
-        ui.out(ui.line(f". snapshot failed: {snap_err}"))
-    elif sha and ui.ON:
-        ui.out(ui.line(f". snapshot {sha} (session start)"), "detail")
+    for sha, snap_err in snaps:
+        if snap_err:
+            ui.out(ui.line(f". snapshot failed: {snap_err}"))
+        elif sha and ui.ON:
+            ui.out(ui.line(f". snapshot {sha} (session start)"), "detail")
 
-    session = repl.Repl(args, cfg, ctx, model, messages, watching, safety.head(ws))
+    session = repl.Repl(args, cfg, ctx, model, messages, watching)
     if not args.prompt:
         home = str(Path.home())
         where = "~" + str(ws)[len(home):] if str(ws) == home or str(ws).startswith(home + os.sep) else str(ws)
