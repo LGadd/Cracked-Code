@@ -193,6 +193,21 @@
       <pre aria-hidden="true"><span class="g">&gt;_</span> <span class="caretbox"></span>
 <span class="g b">● LOCKED IN</span>  <span class="m">○ one shot</span>  <span class="g b">● AUTO CHECKLIST</span>  <span class="m">○ incognito</span>  <span class="m">│  qwen3.8-flash-next · ctx 12% · 3 tasks · 14m · /help</span></pre>
     </figure>
+
+    <h3 class="subhead" id="skills">Skills, only when you want them</h3>
+    <p class="sub small">A skill is a <code>.md</code> file of instructions for one kind of task. <code>/skills</code> lists your global and project skills: <kbd>Space</kbd> switches one on or off, <kbd>x</kbd> deletes one, <kbd>Enter</kbd> confirms. Every skill starts off, and a skill that is off costs no tokens: the model is never told it exists. Three starter skills come with Cracked, all off until you switch them on.</p>
+    <div class="modes">
+      <div class="mode"><span class="chip c1">ADD-SKILL</span><p>"Add this as a skill" and a link. It finds the file on GitHub, a gist or another site, saves it, and tells you about anything in it that runs commands or sends data.</p></div>
+      <div class="mode"><span class="chip c5">WRITE-SKILL</span><p>"Save what we just did as a workspace skill." It writes a new skill, or one that repeats what the session did. It never overwrites a skill.</p></div>
+      <div class="mode"><span class="chip c4">CRACK-A-SKILL</span><p>"Crack the frontend-design skill." It rewrites a skill to do the same job in fewer tokens and saves it as <code>cracked-frontend-design</code>, next to the original.</p></div>
+      <p class="modehint">Global skills are offered in every project. Workspace skills exist only in theirs. What is on is remembered per folder.</p>
+    </div>
+    <figure class="statusbar" aria-label="The bar under the prompt with two skills on: a skills line naming js-video at about 1.2 thousand tokens and deploy at about 300 tokens, above the line of modes.">
+      <figcaption>No hidden cost: a <b>skills</b> line above the modes names each skill that is on and its rough size in tokens.</figcaption>
+      <pre aria-hidden="true"><span class="g">&gt;_</span> <span class="caretbox"></span>
+<span class="m">skills</span>  <span class="g b">● js-video</span> <span class="m">~1.2k tok</span>  <span class="g b">● deploy</span> <span class="m">~300 tok</span>
+<span class="g b">● LOCKED IN</span>  <span class="m">○ one shot</span>  <span class="g b">● AUTO CHECKLIST</span>  <span class="m">○ incognito</span>  <span class="m">│  qwen3.8-flash-next · ctx 12% · 3 tasks · 14m · /help</span></pre>
+    </figure>
   </section>
 
   <!-- INSTALL -->
