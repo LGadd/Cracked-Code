@@ -89,6 +89,22 @@ class Scopes(unittest.TestCase):
         self.assertFalse(safety.store(self.ws / "a" / "b").exists())
         self.assertIsNone(safety.scope_for(self.ws, Path(self._tmp.name) / "elsewhere" / "z.txt", edit=True))
 
+    def test_an_unchanged_file_is_not_snapshotted_again(self):
+        x = self.put("a/x.txt")
+        self.put("big.bin", 3000)
+        with budget(2000):
+            safety.start(self.ws)
+            safety.cover(self.ws, x, edit=True)
+            self.assertEqual(len(safety.snapshot_all(self.ws, "pre-turn 1")), 1)  # looked at once
+            with mock.patch.object(safety, "snapshot") as snap:
+                self.assertEqual(safety.snapshot_all(self.ws, "pre-turn 2"), [])
+                snap.assert_not_called()
+            x.write_text("changed, and a different size")
+            self.assertTrue(safety.snapshot_all(self.ws, "pre-turn 3")[0][0])
+            x.unlink()
+            self.assertTrue(safety.snapshot_all(self.ws, "pre-turn 4")[0][0])  # a delete is a change
+            self.assertEqual(safety.snapshot_all(self.ws, "pre-turn 5"), [])
+
     def test_a_shell_command_snapshots_the_folder_it_names(self):
         y = self.put("a/b/y.txt")
         self.put("a/b/deep/z.txt")

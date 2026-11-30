@@ -352,7 +352,8 @@ list `skills/*.md` files and when to use them in `CRACKED.md`, and the model `re
    `snapshot_all` / `heads` / `restore_all` / `diff_all` run the per-store functions over every scope;
    an undo record is `{scope: sha}`, and a scope first touched mid-task goes back to `SINCE` (its first
    snapshot). Scopes may nest (a file edited, then its folder named by a command): `restore_all` does
-   outer scopes first, so the file's own, older copy wins. A scope's first snapshot is a commit even
+   outer scopes first, so the file's own, older copy wins. `snapshot_all` skips a `"file"` scope whose
+   size and mtime are unchanged since its last snapshot (about 5 ms of git saved per file per turn). A scope's first snapshot is a commit even
    when empty, so it can be undone to.
 2. Approvals (since 2026-11-03; the harness is given a task and does it): `read_file` never
    asks, anywhere. In manual mode `edit_file` asks, and `write_file` asks only when it would

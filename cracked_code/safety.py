@@ -27,6 +27,7 @@ BUDGET_MB = config.DEFAULTS["warn_mb"]  # config `warn_mb`: a workspace over thi
 SCOPES: dict[str, str] = {}  # this session's scopes: path -> "whole" | "files" | "file"
 SINCE: dict[str, str] = {}   # scope -> its first snapshot this session: what /diff compares with, and where /undo
                              # takes a scope that a task was the first to touch
+_SEEN: dict[str, tuple | None] = {}  # "file" scope -> (size, mtime) at its last snapshot (None: no file), to skip it unchanged
 _WS: Path | None = None      # the workspace SCOPES belongs to
 
 # Refused outright. This list is deliberately short: the harness has no opinion
@@ -162,7 +163,7 @@ def start(workspace: Path) -> bool:
     38 GB, 2026-11-03), so files and folders are snapshotted from the moment a tool is about to change them."""
     global _WS
     _WS = workspace
-    SCOPES.clear(), SINCE.clear()
+    SCOPES.clear(), SINCE.clear(), _SEEN.clear()
     if fits(workspace):
         SCOPES[str(workspace)] = "whole"
     return bool(SCOPES)
@@ -210,10 +211,22 @@ def cover(workspace: Path, path: Path, edit: bool) -> None:
 
 
 def snapshot_all(workspace: Path, note: str) -> list[tuple[str | None, str | None]]:
-    """snapshot() of every active scope.
-    shortcut: a few git calls per scope per turn (about 15 ms each), fine for the tens of files a session edits.
-    Upgrade: skip a file scope whose size and mtime have not changed, if a session ever holds hundreds."""
-    return [_snap(scope, note) for scope in list(scopes(workspace))]
+    """snapshot() of every active scope. A "file" scope whose size and mtime are as its last snapshot left them
+    is skipped: each one costs about 5 ms of git, and a session in a big folder can hold a hundred (512 ms a turn
+    before this, 2026-11-30)."""
+    out = []
+    for scope, kind in list(scopes(workspace).items()):
+        sig = None
+        if kind == "file":
+            with contextlib.suppress(OSError):
+                st = os.lstat(scope)
+                sig = (st.st_size, st.st_mtime_ns)
+            if scope in SINCE and _SEEN.get(scope, 0) == sig:
+                continue
+        out.append(_snap(scope, note))
+        if kind == "file":
+            _SEEN[scope] = sig
+    return out
 
 
 def heads(workspace: Path) -> dict[str, str]:

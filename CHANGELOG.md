@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 (2026-11-30)
+
+- **Big folders: an edited file that has not changed is not snapshotted again.** Since 0.1.5 each edited file in a
+  folder over `warn_mb` has its own backup, and every one was checked on each snapshotting turn (about 5 ms each:
+  512 ms a turn with 100 edited files). Now only the files whose size or modified time changed are (0.2 ms when
+  none did). Projects within `warn_mb` were never affected.
+
 ## 0.1.5 (2026-11-30)
 
 - **Big folders start at once.** Starting in your home folder, or any folder over `warn_mb` (1 GB), used to ask
