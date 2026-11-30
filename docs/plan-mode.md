@@ -115,13 +115,15 @@ Then the normal agent loop runs, with all its loop checks, snapshots and approva
   - Fuck It: the new steps are applied, and the terminal and dashboard say so.
   - A second block on the same step stops the run and asks the user. It never loops for ever.
 
-**Messages queued while a plan runs** (Enter mid-task) are handled as today: the model reads them before its next turn.
-They also go into the ledger. If one starts with `+` (e.g. `+ also add a --json flag`), the harness adds it as a new step
-at the end of the plan, marked `(you)`, instead of letting it hijack the current step.
+**Messages typed while a plan runs** (Enter mid-task) wait and run as the next task once the plan ends (since 2026-11-29
+there is no steering: Esc stops a run you want to correct). A line starting with `+` (e.g. `+ also add a --json flag`)
+is the exception: the harness adds it as a new step at the end of the running plan, marked `(you)`, and to the ledger.
 
-**The end.** When every step is `[x]` or `[-]`, the harness runs a final turn: all distinct checks once more, then "compare
-the result against the goal and say what, if anything, is missing". Anything missing becomes new steps (with approval
-outside Fuck It).
+**The end.** When every step is `[x]` or `[-]`, the harness runs all distinct checks once more. If the plan was clean
+(nothing replanned or skipped, every check passed again), the model gets one request with no tools for a 2-line report
+(`plan.FINAL_REPORT`; since 2026-11-29, after the tool round re-checked finished work for 34 s of a 62 s benchmark task).
+Otherwise it gets a tool round (`plan.FINAL`, up to 25 turns): compare the work against the goal, fix anything small that is
+missing or failing, then report. The auto checklist is off during that round.
 
 ## With LOCKED IN on or off
 
@@ -233,7 +235,7 @@ refusal while a plan runs) plus about 1 h for `auto_checklist`. It goes after st
 4. Blocked steps and replan, `+` queued steps, final check: **about 1.5 h**
 5. Resume, Shift+Tab stop, status bar, dashboard checklist: **about 2 h**
 5b. `todo_write` back, connected to the executor, the subtle signs, and `auto_checklist`: **about 3 h**
-6. Live test on Qwen3.8 IQ3 (user), then a benchmark: plan on against off on the long tasks 11 to 13 plus one 10+ step
+6. Live test on Qwen3.8 IQ3 (user), then a benchmark: plan on against off on the long tasks 09 to 11 plus one 10+ step
    task, 3 runs each.
 
 First step to build: 1 (plan file and parser). It is useful on its own and everything else depends on it.

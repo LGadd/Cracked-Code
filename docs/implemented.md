@@ -24,7 +24,7 @@ design and `roadmap.md` for what is not here.
 | `cracked_code/llm.py` | 123 | urllib POST to `/v1/chat/completions` with `tools`, streamed (SSE rebuilt into one reply, plain JSON accepted); returns text, calls, `finish_reason`, token counts, Strata's `timings` |
 | `cracked_code/agent.py` | 259 | the loop and the system prompt |
 | `cracked_code/repl.py` | 538 | the REPL: input (/ and @ menus, paste, `\` continuation, history), slash commands, sessions, `/undo` |
-| `cracked_code/live.py` | 264 | the terminal while a task runs: spinner line, mid-task Ctrl+O / Shift+Tab / Enter to steer, pause for approvals |
+| `cracked_code/live.py` | 264 | the terminal while a task runs: spinner line, mid-task Ctrl+O / Shift+Tab / Enter to queue the next task, pause for approvals |
 | `cracked_code/prompt.py` | 125 | the `>_` prompt on prompt_toolkit: / and @ menus, colours, Shift+Tab, Ctrl+O |
 | `cracked_code/ui.py` | 214 | colours, collapsed/expanded lines, the one-line tool summary, hooks for the live view |
 
@@ -166,10 +166,11 @@ instead of sitting silent. Costs no context: it only shows the stream and the ca
   nothing sent to the model. Side effect: the terminal's own scrollback from before `cracked` is cleared.
 - **Keys mid-task:** Ctrl+O expands/collapses (a full replay, above),
   Shift+Tab cycles the mode (below; investigate mode applies from the next turn). Typing shows as `next>` on the spinner line;
-  **Enter queues it for the model** (2026-11-07): `agent._loop` adds it as a user message before the next model call
-  (`agent.STEERED`, text first so the keep-on-task anchor shows it; also added to the trail's redirects), and if the model
-  finished meanwhile its answer is shown and it gets one more turn to read the message. Text not sent with Enter, or still
-  queued when the task stops, becomes the next prompt's draft. Ctrl+C still interrupts. On Windows the keys come from `msvcrt`
+  **Enter queues it as the next task** (2026-11-29; from 2026-11-07 it steered the running task, and the model dropped
+  what it was doing): `repl.run_task` moves the queue to `Repl.pending` when the task finishes, and the loop runs each line
+  as its own task, in order. Only a `+ step` line is taken mid-task, as a new step of a running plan (`ui.plan_additions`).
+  If the task is stopped (Esc, Ctrl+C) or fails, nothing runs by itself: the queue and any half-typed text become the
+  next prompt's draft. Ctrl+C still interrupts. On Windows the keys come from `msvcrt`
   and Esc uses `_thread.interrupt_main()` (not tested on Windows yet).
 - **Approvals** pause the spinner and give the terminal back to `input()`; the key thread is
   parked so it cannot steal the answer. Checked 2026-11-04 in a real pty: Ctrl+O mid-task, a
@@ -308,7 +309,7 @@ Changes: the prompt now asks for all reads in one turn, all sure edits in one tu
 one verification, then stop; `map = true` lists the workspace in the system prompt; `SPILL_AT` 2000 → 6000.
 Tasks 01–04 on Kimi: 01 20.6 → 14.9 s (11 → 4 requests), 03 12.0 → 9.5 s, 04 22.6 → 18.5 s, 02 22.7 → 20.4 s, all full
 marks. The rest of the run hit Ollama Cloud's session usage limit (HTTP 429).
-`fold_keep` (16000 chars): `fold_tasks` used to make every new ask re-read the files (task 13: one turn per ask).
+`fold_keep` (16000 chars): `fold_tasks` used to make every new ask re-read the files (task 11: one turn per ask).
 A fold now keeps the current text of the files the task changed or read (changed first, `.cracked/` skipped, files
 that do not fit are left out); older folds lose their copies, so they never pile up. Not yet benchmarked.
 

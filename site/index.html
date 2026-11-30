@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cracked Code: the fast coding agent for local models</title>
-<meta name="description" content="A small, fast coding agent for your terminal, built for Qwen3.8 Flash-Next on Strata. Same score as Claude Code and Qwen Code, faster, with 4–8× fewer tokens.">
+<meta name="description" content="A small, fast coding agent for your terminal, built for Qwen3.8 Flash-Next on Strata. Same score as Claude Code and Qwen Code, faster, with 7–9× fewer tokens.">
 <meta name="theme-color" content="#06090a">
 <meta property="og:title" content="Cracked Code">
 <meta property="og:description" content="The fast coding agent for local models. Same score, less waiting.">
@@ -37,14 +37,14 @@
 <main id="top">
   <!-- HERO -->
   <section class="hero wrap">
-    <p class="badge"><span class="dot" aria-hidden="true"></span> v0.1.3 · open source · MIT</p>
+    <p class="badge"><span class="dot" aria-hidden="true"></span> v0.1.4 · open source · MIT</p>
     <img class="mark" src="logo-mark.png" width="1845" height="304" alt="CRACKED code">
     <h1>The coding agent that doesn't keep your <span class="hl">GPU</span> waiting.</h1>
     <p class="lead">A small, fast agent for your terminal, built for <b>Qwen3.8 Flash-Next</b> on <b>Strata</b>. Same score as Claude Code and Qwen Code. Less waiting.</p>
 
     <div class="oneliner">
       <span class="prompt" aria-hidden="true">$</span>
-      <code id="hero-cmd">uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.3</code>
+      <code id="hero-cmd">uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.4</code>
       <button class="copy" type="button" data-copy="#hero-cmd" aria-label="Copy install command">Copy</button>
     </div>
     <div class="ctas">
@@ -69,8 +69,8 @@
 
   <!-- STATS -->
   <section class="stats wrap" aria-label="Key numbers">
-    <div class="stat"><b>2.37×</b><span>faster than Qwen Code<br>on Qwen3.8, same tasks</span></div>
-    <div class="stat"><b>4–8×</b><span>fewer tokens than<br>Claude Code &amp; Qwen Code</span></div>
+    <div class="stat"><b>2.81×</b><span>faster than Qwen Code<br>on Qwen3.8, same tasks</span></div>
+    <div class="stat"><b>7–9×</b><span>fewer tokens than<br>Claude Code &amp; Qwen Code</span></div>
     <div class="stat"><b>68/68</b><span>checks passed, every run,<br>on 3 different models</span></div>
     <div class="stat"><b>~1.1k</b><span>tokens of fixed prompt.<br>Two small dependencies.</span></div>
   </section>
@@ -87,11 +87,11 @@
         <button type="button" data-set="ds" aria-pressed="false">DeepSeek V4.1 Flash · cloud</button>
       </div>
       <div class="chart" id="chart">
-        <div class="bar win"><span class="who">Cracked Code</span><span class="track"><span class="fill" style="--w:42%"></span></span><span class="t">348 s</span><span class="tok">326k tok</span></div>
+        <div class="bar win"><span class="who">Cracked Code</span><span class="track"><span class="fill" style="--w:36%"></span></span><span class="t">294 s</span><span class="tok">192k tok</span></div>
         <div class="bar"><span class="who">Claude Code</span><span class="track"><span class="fill" style="--w:72%"></span></span><span class="t">592 s</span><span class="tok">1.43M tok</span></div>
         <div class="bar"><span class="who">Qwen Code</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="t">825 s</span><span class="tok">1.74M tok</span></div>
       </div>
-      <p class="callout" id="callout" aria-live="polite"><b>2.37× faster</b> than Qwen Code, <b>1.70×</b> faster than Claude Code.</p>
+      <p class="callout" id="callout" aria-live="polite"><b>2.81× faster</b> than Qwen Code, <b>2.01×</b> faster than Claude Code.</p>
       <p class="note">Wall time for the whole suite, median of 3 runs. Local runs on one RTX 5070 Ti (16 GB). Cracked on Qwen3.8 re-measured 2026-11-28 with default settings, LOCKED IN on (DFlash2 drafter); the rest 2026-11-07 (MTP drafter, about 7% slower decode).</p>
     </div>
   </section>
@@ -107,7 +107,7 @@
         <div class="bar"><span class="who">Off</span><span class="track"><span class="fill" style="--w:90%"></span></span><span class="t">314 s</span><span class="tok">234k tok</span></div>
       </div>
       <p class="callout">Same score, <b>68/68</b> every run. About <b>11% slower</b> and 39% more tokens with LOCKED IN on, but still <b>1.7× faster</b> than Claude Code with <b>4.4× fewer</b> tokens. For quick jobs, <code>/lockedin off</code>.</p>
-      <p class="note">Same 11-task suite, Qwen3.8 on Strata, 2026-11-28, median of 3 runs each, auto checklist on and ONE SHOT off in both.</p>
+      <p class="note">Same 11-task suite, Qwen3.8 on Strata, 2026-11-28 (v0.1.3), median of 3 runs each, auto checklist on and ONE SHOT off in both. Since v0.1.4 the default (on) takes 294 s and 192k tokens.</p>
       <p class="note">Why it's on by default: in our own use on hard, long tasks, it often finishes sooner overall: the model forgets less and needs fewer corrections.</p>
     </div>
   </section>
@@ -135,8 +135,8 @@
       </article>
       <article class="card">
         <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></svg></div>
-        <h3>Steer it mid-task</h3>
-        <p>Type while it works. It reads your message before its next step.</p>
+        <h3>Queue the next task</h3>
+        <p>Type while it works. Enter queues it to run when this task finishes.</p>
       </article>
       <article class="card">
         <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></div>
@@ -170,7 +170,7 @@
       <article class="tmode t1">
         <div class="thead"><span class="chip c1">LOCKED IN</span><code>/lockedin</code></div>
         <h4>For long tasks</h4>
-        <p>Every ask, failure and changed file goes in a ledger that survives compaction, so nothing you asked for gets lost. Turns the auto checklist on too. On by default. On our suite: 348 s and 326k tokens, against 314 s and 234k with it off (about 11% slower).</p>
+        <p>Every ask, failure and changed file goes in a ledger that survives compaction, so nothing you asked for gets lost. Turns the auto checklist on too. On by default. On our suite (v0.1.4): 294 s and 192k tokens.</p>
       </article>
       <article class="tmode t2">
         <div class="thead"><span class="chip c4">ONE SHOT</span><code>/oneshot</code></div>
@@ -206,21 +206,21 @@
       <div role="tabpanel" id="p-uv" aria-labelledby="t-uv" class="panel">
         <ol class="steps">
           <li><span>Check your model server is up</span><div class="cmd"><code>curl -s http://127.0.0.1:8080/v1/models</code><button class="copy" type="button">Copy</button></div></li>
-          <li><span>Install Cracked Code</span><div class="cmd"><code>uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.3</code><button class="copy" type="button">Copy</button></div></li>
+          <li><span>Install Cracked Code</span><div class="cmd"><code>uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.4</code><button class="copy" type="button">Copy</button></div></li>
           <li><span>Run it in your project</span><div class="cmd"><code>cd ~/my-project &amp;&amp; cracked</code><button class="copy" type="button">Copy</button></div></li>
         </ol>
       </div>
       <div role="tabpanel" id="p-pipx" aria-labelledby="t-pipx" class="panel" hidden>
         <ol class="steps">
           <li><span>Check your model server is up</span><div class="cmd"><code>curl -s http://127.0.0.1:8080/v1/models</code><button class="copy" type="button">Copy</button></div></li>
-          <li><span>Install Cracked Code</span><div class="cmd"><code>pipx install git+https://github.com/LGadd/Cracked-Code.git@v0.1.3</code><button class="copy" type="button">Copy</button></div></li>
+          <li><span>Install Cracked Code</span><div class="cmd"><code>pipx install git+https://github.com/LGadd/Cracked-Code.git@v0.1.4</code><button class="copy" type="button">Copy</button></div></li>
           <li><span>Run it in your project</span><div class="cmd"><code>cd ~/my-project &amp;&amp; cracked</code><button class="copy" type="button">Copy</button></div></li>
         </ol>
       </div>
       <div role="tabpanel" id="p-win" aria-labelledby="t-win" class="panel" hidden>
         <ol class="steps">
           <li><span>Install Git for Windows and uv (the model's commands run in Git Bash)</span><div class="cmd"><code>winget install Git.Git astral-sh.uv</code><button class="copy" type="button">Copy</button></div></li>
-          <li><span>Install Cracked Code</span><div class="cmd"><code>uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.3</code><button class="copy" type="button">Copy</button></div></li>
+          <li><span>Install Cracked Code</span><div class="cmd"><code>uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.4</code><button class="copy" type="button">Copy</button></div></li>
           <li><span>Run it in your project</span><div class="cmd"><code>cd C:\path\to\project; cracked</code><button class="copy" type="button">Copy</button></div></li>
         </ol>
         <p class="note">Tested on Windows 11 with Ollama. <a href="https://github.com/LGadd/Cracked-Code/blob/main/docs/windows.md">Full Windows guide →</a></p>
@@ -257,7 +257,7 @@ model = "your-model-name"</code><button class="copy" type="button">Copy</button>
     <h2>Give your GPU something to do.</h2>
     <div class="oneliner">
       <span class="prompt" aria-hidden="true">$</span>
-      <code id="final-cmd">uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.3</code>
+      <code id="final-cmd">uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.4</code>
       <button class="copy" type="button" data-copy="#final-cmd" aria-label="Copy install command">Copy</button>
     </div>
     <p class="note">Linux · Windows (beta) · Python 3.11+ · MIT licence</p>

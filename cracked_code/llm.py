@@ -34,6 +34,9 @@ class ServerError(OSError):
 
 
 RETRY_WAIT = 2  # seconds before the one retry of a dropped connection or a 503 (server busy or restarting)
+# GLM thinks at length unless told otherwise (Ollama Cloud, 2026-11-30: suite 305 s -> 36 s at low, 68/68 both;
+# medium still thought ~900 tokens on a one-function prompt). Used when the config sets no reasoning_effort.
+GLM_EFFORT = "low"
 
 
 def repeating(tail: str) -> bool:
@@ -49,12 +52,14 @@ def repeating(tail: str) -> bool:
 class LLM:
     def __init__(self, base_url: str, model: str, max_tokens: int = 16384, timeout: int = 900,
                  on_delta: Callable[[str, str], None] | None = None,
-                 temperature: float = 0.2, reasoning_effort: str = "", reasoning_budget: int = 0, api_key: str = ""):
+                 temperature: float = 0.2, reasoning_effort: str = "", reasoning_budget: int = 0, api_key: str = "",
+                 effort_set: bool = False):
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.max_tokens = max_tokens
         self.temperature = temperature
         self.reasoning_effort = reasoning_effort  # "" = the field is not sent
+        self.effort_set = effort_set  # reasoning_effort came from the config: no per-model default replaces it
         self.reasoning_budget = reasoning_budget  # 0 = the field is not sent
         self.budget_ok = True     # False after a server rejected reasoning_budget_tokens (NVIDIA's API does)
         self.api_key = api_key    # sent as a Bearer token when set (hosted APIs); local servers need none
@@ -71,8 +76,9 @@ class LLM:
             # decoding was not tested there and can repeat. See docs/gotchas.md.
             "temperature": self.temperature,
         }
-        if self.reasoning_effort:
-            body["reasoning_effort"] = self.reasoning_effort
+        effort = self.reasoning_effort if self.effort_set or "glm" not in self.model.lower() else GLM_EFFORT
+        if effort:
+            body["reasoning_effort"] = effort
         if self.reasoning_budget > 0 and self.budget_ok:  # Strata closes the thinking there (a template without effort levels ignores the effort)
             body["reasoning_budget_tokens"] = self.reasoning_budget
         body.update(self.extra)
@@ -100,9 +106,9 @@ class LLM:
                 if e.code == 503 and attempt == 1:
                     time.sleep(RETRY_WAIT)
                     continue
-                if e.code == 400 and self.reasoning_effort and "reasoning effort" in detail.lower():
+                if e.code == 400 and effort and "reasoning effort" in detail.lower():
                     # This model has other thinking levels than Qwen3.8 (DeepSeek on Strata: low, high, max).
-                    self.reasoning_effort = ""  # for the rest of the session: the server's own default
+                    self.reasoning_effort, self.effort_set = "", True  # for the rest of the session: the server's own default
                     return self.chat(messages, tools)
                 if e.code == 400 and "reasoning_budget_tokens" in body and "reasoning_budget_tokens" in detail:
                     self.budget_ok = False  # for the rest of the session; the auto-think cap then rests on the effort alone

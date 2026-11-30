@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.4 (2026-11-30)
+
+Less wasted work. On the benchmark suite (Qwen3.8 on Strata, defaults, 3 runs) the median went from 348 s and 326k
+tokens to **294 s and 192k**, 68/68 every run; task 05 no longer swings between 11 and 62 s.
+
+- **Throwaway scripts go in `.cracked/tmp/`** (cleared after a day) instead of the project; a script is added to the
+  project only when the task asks for the script itself, in `scripts/`. `__pycache__` goes to a temp folder
+  (`PYTHONPYCACHEPREFIX`). The system prompt no longer mentions `CRACKED.md`, which the model used to create uninvited.
+- **Auto checklist** can answer DONE when the work is already finished, plan steps can say "already done", and it
+  stays off in ONE SHOT.
+- **After a clean plan**, a 2-line report with no tools instead of a tool round that re-checked finished work.
+- **`replace_def` adds** a function or method that isn't there yet, and the same code under a new name renames it in place.
+- **Enter during a task queues the next task** instead of steering the running one. `+ step` still adds a plan step;
+  Ctrl+C to correct a task.
+- **GLM models think low by default** (`reasoning_effort` unset → `low`): GLM otherwise thinks at length, sometimes
+  until `max_tokens`. Setting `reasoning_effort` overrides it.
+
 ## 0.1.3 (2026-11-29)
 
 - **LOCKED IN is on by default.** On the benchmark suite it costs about 11% time and 39% tokens (348 s · 326k

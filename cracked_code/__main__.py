@@ -7,6 +7,7 @@ import contextlib
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 from . import __version__, agent, config, live, llm, plan, repl, safety, tools, ui
@@ -142,6 +143,9 @@ def main(argv: list[str] | None = None) -> int:
                     think_auto=cfg["auto_think"] and cfg["reasoning_budget"] == 0, locked=cfg["locked_in"],
                     config_mtime=config.path().stat().st_mtime if config.path().exists() else 0.0,
                     auto_checklist=cfg["auto_checklist"])
+    tools.scratch(ws)
+    # __pycache__ out of the project (it was left in 53 of 54 benchmark workspaces); every shell and check inherits it
+    os.environ.setdefault("PYTHONPYCACHEPREFIX", str(Path(tempfile.gettempdir()) / "cracked-pycache"))
     try:
         ctx.plan = plan.load(ws)  # an unfinished plan from an earlier session: /plan carries on
     except plan.PlanError:
@@ -153,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"api_key_env = {cfg['api_key_env']!r}, but that environment variable is not set (fish: set -Ux {cfg['api_key_env']} <key>)", file=sys.stderr)
         return 2
     model = llm.LLM(args.base_url, args.model, max_tokens=args.max_tokens, api_key=api_key,
-                    temperature=float(cfg["temperature"]), reasoning_effort=cfg["reasoning_effort"] or ("medium" if cfg["auto_think"] else ""),
+                    temperature=float(cfg["temperature"]), reasoning_effort=cfg["reasoning_effort"] or ("medium" if cfg["auto_think"] else ""), effort_set=bool(cfg["reasoning_effort"]),
                     reasoning_budget=cfg["reasoning_budget"],
                     on_delta=ui.activity if ui.ON else None)
 

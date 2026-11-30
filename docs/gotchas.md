@@ -128,7 +128,7 @@ once the history is long. Plan real work in minutes per task, not seconds, and k
 
 - **Anything else drawing on the GPU slows Strata, a browser tab included.** On 2026-11-09 the dashboard's
   CRT effects (grain, blend modes, 60 fps canvas, blur) took 46% of the GPU and 460 MiB of VRAM in Firefox:
-  decode 100 → 56 tok/s, prefill 3,065 → 1,869, task 11 took up to 96 s instead of ~55 s. The dashboard now opens
+  decode 100 → 56 tok/s, prefill 3,065 → 1,869, task 09 took up to 96 s instead of ~55 s. The dashboard now opens
   in **lite** mode (numbers only, no effects or graphs), which measures the same as an empty tab. Its **FX**
   button brings the graphs back: don't leave it on while a task runs. The Qwen Code dashboard (:8095) still
   costs ~38% decode when open. If tok/s drops, run `nvidia-smi pmon -c 5` and look for `firefox` in the `sm` column.

@@ -482,13 +482,15 @@ def status(phase: str, detail: str = "", **kw) -> None:
         LIVE.set(phase, detail, **kw)
 
 
-def steered() -> list[str]:
-    """Messages queued with Enter mid-task, taken off the queue (none without a live line)."""
+def plan_additions() -> list[str]:
+    """`+ step` lines typed mid-task (a running plan takes them as new steps), taken off the queue. Every other
+    queued line waits there until the task ends, then runs as the next task (none without a live line)."""
     if not LIVE:
         return []
     with LIVE.lock:
-        texts, LIVE.queue[:] = LIVE.queue[:], []
-    return texts
+        adds = [t for t in LIVE.queue if t.startswith("+") and t[1:].strip()]
+        LIVE.queue[:] = [t for t in LIVE.queue if not (t.startswith("+") and t[1:].strip())]
+    return adds
 
 
 def activity(kind: str, text: str) -> None:

@@ -61,6 +61,21 @@ class Streaming(unittest.TestCase):
         self.assertEqual((tuned["temperature"], tuned["reasoning_effort"], tuned["reasoning_budget_tokens"]), (0.0, "low", 2048))
         self.assertNotIn("presence_penalty", tuned)  # sampling beyond temperature is the server's
 
+    def test_glm_thinks_low_unless_the_config_sets_an_effort(self):
+        def sent(model, **kw):
+            st = stub.Stub([stub.reply(text="ok")])
+            srv, port, _ = stub.serve(st)
+            try:
+                llm.LLM(f"http://127.0.0.1:{port}/v1", model, **kw).chat([{"role": "user", "content": "hi"}], [])
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            return st.requests[0].get("reasoning_effort")
+        self.assertEqual(sent("glm-5.3-flash:cloud"), "low")
+        self.assertEqual(sent("glm-5.3-flash", reasoning_effort="medium"), "low")  # auto_think's medium is replaced
+        self.assertEqual(sent("glm-5.3-flash", reasoning_effort="high", effort_set=True), "high")  # the config wins
+        self.assertIsNone(sent("deepseek-v4.1-flash:cloud"))
+
 
 class ServerErrors(unittest.TestCase):
     def chat(self, *responses):
@@ -258,12 +273,12 @@ class LiveView(unittest.TestCase):
         for k in (b"f", b"i", b"x", b"\x7f", b"\x1b[A"):
             self.v._key(k)
         self.assertEqual(self.v.typed, "fi")
-        self.v._key(b"\r")  # Enter: queued for the model, the line is free again
+        self.v._key(b"\r")  # Enter: queued as the next task, the line is free again
         self.assertEqual((self.v.queue, self.v.typed), (["fi"], ""))
         self.v._key(b"\r")  # nothing typed: nothing queued
         self.v._key(b"use tabs\rand")  # a paste with a newline in it
         self.assertEqual((self.v.queue, self.v.typed), (["fi", "use tabs"], "and"))
-        self.assertEqual(ui.steered(), [])  # no live line in the tests: nothing to drain
+        self.assertEqual(ui.plan_additions(), [])  # no live line in the tests: nothing to drain
 
 
 def screen(raw: str) -> list[str]:
@@ -337,7 +352,7 @@ class ModeCommandsMidTask(unittest.TestCase):
         v.typed = "/oneshot on"
         with mock.patch.dict(ui.MODE_CMDS, {"/oneshot": lambda arg: f"switched {arg}"}), \
                 mock.patch.object(ui, "out") as said:
-            v.steer()
+            v.queue_line()
         said.assert_called_once_with("switched on")
         self.assertEqual((v.queue, v.typed), ([], ""))
 

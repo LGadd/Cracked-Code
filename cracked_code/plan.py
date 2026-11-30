@@ -189,9 +189,12 @@ CHECK_FAILED = ("[PLAN check failed] `{check}` exited {code}:\n{output}\nStep {n
 FINAL = ("[PLAN complete] All {total} steps are ticked. Checks run again: {checks}. Goal: {goal}\nCompare the work against "
          "the goal. Fix anything small that is missing or failing, then give a short final report: what was done, and "
          "anything left.")
+FINAL_REPORT = ("[PLAN complete] All {total} steps are ticked and every check passed again. No tool calls. In at most 2 "
+                "short lines: what was done, and anything left.")
 CHECKLIST = ("[harness] Before you go on: list the remaining steps of this task as a checklist, in order, one short line "
-             "each, as `- [ ] 1. <step>` (add ` | check: <command>` when a command can prove the step). If fewer than 3 steps "
-             "are left, reply only NONE. No tool calls.")
+             "each, as `- [ ] 1. <step>` (add ` | check: <command>` when a command can prove the step). List only steps that "
+             "still need work, not re-checks of work already verified. If the task is already done, reply only DONE; if "
+             "fewer than 3 steps are left, reply only NONE. No tool calls.")
 
 
 def step_message(plan: Plan, i: int, ledger: str = "") -> str:
@@ -205,7 +208,8 @@ def step_message(plan: Plan, i: int, ledger: str = "") -> str:
     nxt = next((f" Do not start step {n} ({_short(t.text, 60)})." for n, t in enumerate(plan.steps, 1)
                 if n - 1 > i and t.mark == " "), " This is the last step.")
     text = (f"[PLAN step {i + 1} of {total}] Goal: {plan.goal}\nDone: {done}\nNOW: {i + 1}. {s.text}{files}\n"
-            f"Finish line: {finish} Then reply in one line saying what you did.{nxt} If you find the plan itself no "
+            f"Finish line: {finish} Then reply in one line saying what you did. If this step is already done, reply in one "
+            f"line saying so; don't re-run checks the harness runs.{nxt} If you find the plan itself no "
             f"longer fits (not just this step being hard), reply starting with `{WRONG} <why>` instead.")
     if s.mark == "!":
         text += "\nThis step was tried before and got stuck; it may be partly done already: check first."

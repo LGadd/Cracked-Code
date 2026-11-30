@@ -95,7 +95,7 @@ Nothing else is restricted. If a request is unusual, do it.
 Do not stop to ask questions: pick the sensible option, say which in one line, carry on. Ask only if the user said to check with them.
 Answer first. No preamble, no recap. Lists of 5 or fewer. After a change, finish in at most 2 short lines: what changed and the check's result. No file-by-file list and no suggested next step. A question still gets its full answer.
 To analyse big output, run a command that prints only the answer (grep, wc, python3 -c).
-Keep the workspace root tidy: put new scripts, tests, data and scratch files in a fitting subfolder (reuse existing ones, e.g. scripts/, tests/, tmp/) and delete scratch files when done. When you make a new folder, add a line "folder/: what goes there" under ## Layout in CRACKED.md (or AGENTS.md if only that exists).
+Scripts and files you write only to get the task done (probes, sanity checks, one-off scripts) are throwaway: put them in .cracked/tmp/ (it exists; the harness clears it, so don't delete them). A script that only produces an output the task asked for (a report, a data file) is throwaway too: the output goes in the project, the script in .cracked/tmp/. Add a script to the project only when the task asks for the script itself: in scripts/ unless the project has its own place.
 """
 if sys.platform == "win32":  # Windows port (2026-11-05)
     SYSTEM += ("Platform: Windows. run_shell runs " + ("Git Bash (POSIX commands, /c/... paths; Windows paths work too); "
@@ -370,9 +370,21 @@ def run_plan(llm, messages: list[dict], ctx: tools.Ctx, out=None, context: int =
         plan.save(ctx.workspace, p)
         ui.PLAN = ""
         say(f". plan complete: {len(p.steps)} steps")
+        # Clean plan (nothing replanned or skipped, every check passed again): a short report, no tools. The tool
+        # round re-checked finished work for 34 s of a 62 s task in the 2026-11-28 benchmark and found nothing.
+        if not (p.replanned or any(t.mark == "-" for t in p.steps) or any(r.endswith("FAILED") for r in results)):
+            messages.append({"role": "user", "content": plan.FINAL_REPORT.format(total=len(p.steps))})
+            ui.status("reporting", "final report")
+            report = text_only(llm, messages, tools.schemas(ctx.vision, web=not ctx.incognito)).text or ""
+            messages.append({"role": "assistant", "content": report})
+            return report
         messages.append({"role": "user", "content": plan.FINAL.format(
             total=len(p.steps), checks=", ".join(results) or "none", goal=p.goal)})
-        return run(llm, messages, ctx, STEP_TURNS, out, context, compact_at)
+        auto, ctx.auto_checklist = ctx.auto_checklist, False  # its turn count starts again: no second checklist
+        try:
+            return run(llm, messages, ctx, STEP_TURNS, out, context, compact_at)
+        finally:
+            ctx.auto_checklist = auto
     finally:
         if p.state != "done":
             plan.save(ctx.workspace, p)  # Esc mid-step: the step stays in progress; /plan carries on
@@ -414,7 +426,7 @@ def _auto_checklist(llm, messages, ctx, toolset, say) -> bool:
     """auto_checklist: ask the model to list the remaining steps; True if a checklist of 3+ steps was made."""
     say(". auto checklist: asking for the remaining steps")
     reply = text_only(llm, messages + [{"role": "user", "content": plan.CHECKLIST}], list(toolset))
-    if (reply.text or "").strip().upper().startswith("NONE"):
+    if (reply.text or "").strip().upper().startswith(("NONE", "DONE")):  # DONE: it fired after the work was finished
         say(". auto checklist: not needed, carrying on without one")
         return False
     try:
@@ -469,9 +481,6 @@ HANDED_BACK = "Job {n} is running in the background. I'll look at its result whe
 HANDED_BACK_PREFIX = HANDED_BACK.split("{n}")[0]
 NOT_RUN = "[not run: the user moved an earlier command to the background and took the turn back]"
 EMPTY = "[the model returned an empty reply twice: no answer and no tool call]"
-# Typed and sent with Enter while the task ran (live.Live.steer): read before the next step.
-# The text comes first: the keep-on-task anchor shows a user message's first line.
-STEERED = "{text}\n\n[The user sent this while you were working. Take it into account from now on.]"
 
 
 def repair(messages: list[dict], by_user: bool = True) -> None:
@@ -524,16 +533,13 @@ def _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats) -> str
                 say(f". snapshot failed: {snap_err}")
 
         _follow_config(ctx, say)
-        for text in ui.steered():
-            if text.startswith("+") and ctx.plan is not None and ctx.plan.state == "running" and text[1:].strip():
-                ctx.plan.steps.append(plan.Step(text=f"{text[1:].strip()} (you)"))
-                plan.save(ctx.workspace, ctx.plan)
-                _ledger_ask(ctx, text[1:])
-                say(f". added to the plan as step {len(ctx.plan.steps)}: {text[1:].strip()}")
-                continue
-            messages.append({"role": "user", "content": STEERED.format(text=text)})
-            _ledger_ask(ctx, text)
-            say(f". steered: {text}")
+        # Typed mid-task: no steering (2026-11-29, the user's call: to correct the model, Esc/Ctrl+C and say so).
+        # A line waits as the next task (repl.run_task); only `+ step` while a plan runs is taken now.
+        for text in (ui.plan_additions() if ctx.plan is not None and ctx.plan.state == "running" else []):
+            ctx.plan.steps.append(plan.Step(text=f"{text[1:].strip()} (you)"))
+            plan.save(ctx.workspace, ctx.plan)
+            _ledger_ask(ctx, text[1:])
+            say(f". added to the plan as step {len(ctx.plan.steps)}: {text[1:].strip()}")
         if done := tools.finished_jobs(ctx):  # a job the user backgrounded ended while this task ran
             messages.append({"role": "user", "content": done})
             say(f". {done.splitlines()[0]}")
@@ -584,9 +590,6 @@ def _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats) -> str
             fails += 1
             continue
         if not reply.calls:
-            if ui.LIVE and ui.LIVE.queue:  # it finished while a message waited: show the answer, then read that
-                ui.out(f"\n{ui.answer(reply.text or '')}\n")
-                continue
             if not (reply.text or "").strip():  # nothing at all came back: once is a glitch, twice is said out loud
                 messages.pop()
                 empties += 1
@@ -666,8 +669,9 @@ def _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats) -> str
             stats["task_at"] = None  # the index is gone; the summary holds the task
             anchor_now, compacted = ctx.locked, True
         # auto_checklist: a long task with no checklist gets one, once, at turn AUTO_CHECKLIST_AT or right after a compaction
+        # (not in ONE SHOT: the user tests the result, so no harness-run step checks either)
         if (ctx.auto_checklist and not ctx.guard.investigate and not stats["checklist_asked"] and (compacted or turn >= AUTO_CHECKLIST_AT)
-                and _checklist_free(ctx)):
+                and _checklist_free(ctx) and not is_one_shot(messages[0]["content"])):
             stats["checklist_asked"] = True
             if _auto_checklist(llm, messages, ctx, toolset, say):
                 return PLAN_HANDOFF

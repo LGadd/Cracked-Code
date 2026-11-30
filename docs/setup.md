@@ -55,7 +55,7 @@ that does not report its window gets a 262144-token budget unless `context` is s
 | `max_tokens` | `--max-tokens` | 16384 | per-reply cap; **reasoning counts against it** (4000 cut replies off mid-thought) |
 | `compact_at` | `--compact-at` | 0.4 | auto-compact when a turn uses this share of `context` |
 | `temperature` | | 0.2 | sampling temperature; 0 = greedy |
-| `reasoning_effort` | | `""` | `none`/`low`/`medium`/`high`, sent only when set |
+| `reasoning_effort` | | `""` | `none`/`low`/`medium`/`high`, sent only when set. With `""`, a GLM model gets `low` (otherwise it thinks at length, sometimes until `max_tokens`) |
 | `reasoning_budget` | | 0 | most thinking tokens per reply, sent as `reasoning_budget_tokens` (Strata closes the thinking there); 0 = not sent |
 | `auto_think` | | true | auto thinking: effort `medium` (when `reasoning_effort` is `""`), capped at 2048 tokens a turn, 384 after a clean step (when `reasoning_budget` is 0). false = nothing sent, the model's own default thinking |
 | `one_shot` | | false | ONE SHOT: the system prompt tells the model to make the change and stop, with no tests, builds or checks and no re-reads to confirm; you test it. The harness's own syntax check on `.py`/`.json`/`.js` writes still runs. New sessions read it at start; `/oneshot on|off` switches a running session (the system prompt changes, so the next request re-reads the whole prompt once) and saves the key. The dashboard header's `one shot` switch |

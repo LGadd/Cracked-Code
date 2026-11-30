@@ -239,18 +239,18 @@ class Loop(unittest.TestCase):
         self.assertEqual(agent.run(stub, messages, self.ctx, out=self.out), "done")
         self.assertEqual(len(stub.calls), 1)
 
-    def test_message_sent_mid_task_is_read_before_the_next_step(self):
+    def test_message_typed_mid_task_waits_for_the_task_to_end(self):
         fake = mock.MagicMock(queue=[], lock=threading.RLock())
-        stub = Capturing([llm.Reply(text="done", calls=[], finish="stop"),
-                          llm.Reply(text="done, with tabs", calls=[], finish="stop")])
+        stub = Capturing([llm.Reply(text=None, calls=[call("c1", "run_shell", {"command": "echo hi"})], finish="tool_calls"),
+                          llm.Reply(text="done", calls=[], finish="stop")])
         chat = stub.chat
         stub.chat = lambda m, s: (fake.queue.append("use tabs") if not stub.snapshots else None, chat(m, s))[1]
         messages = [{"role": "user", "content": "indent it"}]
         with mock.patch.object(ui, "LIVE", fake):
             answer = agent.run(stub, messages, self.ctx, out=self.out)
-        self.assertEqual(answer, "done, with tabs")  # it did not stop at "done": a message was waiting
-        self.assertIn(("user", agent.STEERED.format(text="use tabs")), stub.snapshots[1])
-        self.assertEqual(fake.queue, [])
+        self.assertEqual(answer, "done")  # no steering: the task finished as it was
+        self.assertFalse(any("use tabs" in str(c) for snap in stub.snapshots for _, c in snap))
+        self.assertEqual(fake.queue, ["use tabs"])  # still queued: the REPL runs it as the next task
 
     def test_tool_failure_comes_back_as_text(self):
         stub = StubLLM([
@@ -608,10 +608,9 @@ class LockedIn(unittest.TestCase):
         stub = StubLLM([fail, step(2, 100), step(3, 800), llm.Reply(text="- summary", calls=[], finish="stop"),
                         llm.Reply(text="done", calls=[], finish="stop")])
         messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "THE TASK"}]
-        with mock.patch.object(ui, "steered", side_effect=[[], ["QUEUED ONE"], ["QUEUED TWO"], [], []]):
-            self.assertEqual(agent.run(stub, messages, self.ctx, context=1000, compact_at=0.4, out=io.StringIO()), "done")
+        self.assertEqual(agent.run(stub, messages, self.ctx, context=1000, compact_at=0.4, out=io.StringIO()), "done")
         note = messages[1]["content"]
-        for text in ("THE TASK", "QUEUED ONE", "QUEUED TWO", "missing.txt", "- summary"):
+        for text in ("THE TASK", "missing.txt", "- summary"):
             self.assertIn(text, note)
         self.assertTrue(note.startswith(agent.LEDGER))
         self.assertIn(agent.LEDGER, messages[-2]["content"])  # the ledger is restated on the turn after compacting

@@ -45,6 +45,23 @@ def spill(ctx: "Ctx", text: str, tool: str) -> str:
             f"- grep it or read_file with offset] ...\n{text[-PREVIEW:]}")
 
 
+SCRATCH_DAYS = 1  # .cracked/tmp entries older than this go at startup (by age: another session's fresh scratch stays)
+
+
+def scratch(ws: Path, now: float | None = None) -> None:
+    """Make .cracked/tmp (the model's throwaway scripts, SYSTEM says so) and prune its old top-level entries."""
+    tmp = ws / ".cracked" / "tmp"
+    try:
+        tmp.mkdir(parents=True, exist_ok=True)
+        (tmp.parent / ".gitignore").write_text("*\n", encoding="utf-8")  # out of git, the snapshots and the map
+        cutoff = (now or time.time()) - SCRATCH_DAYS * 86400
+        for p in tmp.iterdir():
+            if p.lstat().st_mtime < cutoff:
+                shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+    except OSError:
+        pass  # a read-only workspace: scratch is a convenience, never a reason to fail
+
+
 @dataclass
 class Ctx:
     workspace: Path
@@ -275,22 +292,32 @@ def replace_def(ctx: Ctx, path: str, name: str, code: str) -> str:
         p = ctx.guard.resolve(path)
         with open(p, encoding="utf-8", newline="") as f:  # keep CRLF as it is
             text = f.read()
-        defs = _defs(ast.parse(text))
+        tree = ast.parse(text)
+        defs = _defs(tree)
     except (UnicodeDecodeError, SyntaxError, ValueError) as e:
         return f"ERROR: cannot parse {path} as Python ({e}). Use edit_file."
     except OSError as e:
         return f"ERROR: cannot read {path}: {e.strerror or e}"
     node = defs.get(name)
-    if node is None:
-        return f"ERROR: no function or class named {name!r} in {path}. It has: {', '.join(defs) or 'none'}. To add new code use edit_file."
     lines = text.splitlines(keepends=True)
     sent = textwrap.dedent(code).strip("\n")
-    # New code with its own decorators replaces the old ones; code starting at def/class keeps them.
-    start = (min([node.lineno] + [d.lineno for d in node.decorator_list]) if sent.startswith("@") else node.lineno) - 1
-    indent = lines[start][:len(lines[start]) - len(lines[start].lstrip())]
-    eol = "\r\n" if lines[start].endswith("\r\n") else "\n"
-    body = textwrap.indent(sent, indent).replace("\r\n", "\n").replace("\n", eol) + eol  # at whatever depth it was sent
-    new = "".join(lines[:start]) + body + "".join(lines[node.end_lineno:])
+    renamed = _twin(defs, name, sent) if node is None and not difflib.get_close_matches(name, list(defs), 1, 0.8) else ""
+    if renamed:  # the same code under a new name: a rename (task 02 sent load_data for fetch_data, 5 runs)
+        node = defs[renamed]
+    if node is None:  # not there yet: add it (models used replace_def to add code: 17 errors in 15 benchmark runs)
+        new, err = _add_def(text, tree, defs, name, sent)
+        if err:
+            return err.replace("{path}", str(path))
+        done = f"added {name} to {p}"
+    else:
+        # New code with its own decorators replaces the old ones; code starting at def/class keeps them.
+        start = (min([node.lineno] + [d.lineno for d in node.decorator_list]) if sent.startswith("@") else node.lineno) - 1
+        indent = lines[start][:len(lines[start]) - len(lines[start].lstrip())]
+        eol = "\r\n" if lines[start].endswith("\r\n") else "\n"
+        body = textwrap.indent(sent, indent).replace("\r\n", "\n").replace("\n", eol) + eol  # at whatever depth it was sent
+        new = "".join(lines[:start]) + body + "".join(lines[node.end_lineno:])
+        done = (f"renamed {renamed} to {name.rpartition('.')[2]} in {p} (lines {start + 1}-{node.end_lineno}); update its callers"
+                if renamed else f"replaced {name} in {p} (lines {start + 1}-{node.end_lineno})")
     change = _diff(ctx, p, text, new)
     if not ctx.guard.allow(f"edit:{p}", f"edit {p}", preview=change[2]):
         return f"DENIED: user declined to edit {p}"
@@ -300,7 +327,58 @@ def replace_def(ctx: Ctx, path: str, name: str, code: str) -> str:
     except OSError as e:
         return f"ERROR: cannot write {path}: {e.strerror or e}"
     ctx.change = change
-    return f"replaced {name} in {p} (lines {start + 1}-{node.end_lineno})" + _syntax(p, new)
+    return done + _syntax(p, new)
+
+
+def _twin(defs: dict, name: str, sent: str) -> str:
+    """The one def at the same level whose code is `sent` apart from its name (so `sent` renames it); "" if none."""
+    try:
+        new = ast.parse(sent).body
+    except SyntaxError:
+        return ""
+    if len(new) != 1 or not isinstance(new[0], (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return ""
+    shape = lambda n: (type(n), ast.dump(getattr(n, "args", ast.arguments())), [ast.dump(b) for b in n.body])
+    level = name.rpartition(".")[0]
+    twins = [k for k, n in defs.items() if k.rpartition(".")[0] == level and shape(n) == shape(new[0])]
+    return twins[0] if len(twins) == 1 else ""
+
+
+def _add_def(text: str, tree: ast.Module, defs: dict, name: str, sent: str) -> tuple[str, str]:
+    """(the file with `sent`, one def/class named like `name`, added; "") or ("", "ERROR: ...", {path} filled in by the caller).
+    Top level: before a trailing `if __name__ ...:` block, else at the end. Class.method: at the end of the class."""
+    parent, _, short = name.rpartition(".")
+    has = f"It has: {', '.join(defs) or 'none'}."
+    if near := difflib.get_close_matches(name, list(defs), 1, 0.8):  # a typo would add a second copy, not replace
+        return "", f"ERROR: no function or class named {name!r} in {{path}}; did you mean {near[0]!r}? {has}"
+    try:
+        body = ast.parse(sent).body
+    except SyntaxError as e:
+        return "", f"ERROR: the code is not valid Python ({e}). Nothing was changed."
+    if len(body) != 1 or not isinstance(body[0], (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) or body[0].name != short:
+        return "", (f"ERROR: no function or class named {name!r} in {{path}}. {has} To add one, send code that defines "
+                    f"only {short}; for other new code use edit_file.")
+    args = getattr(body[0], "args", None)
+    if not parent and args and args.args and args.args[0].arg in ("self", "cls"):  # a method sent without its class
+        classes = [n.name for n in tree.body if isinstance(n, ast.ClassDef)]
+        if len(classes) != 1:
+            return "", f"ERROR: {short} takes {args.args[0].arg}: name it as Class.{short}. {has}"
+        parent = classes[0]
+    cls = defs.get(parent) if parent else None
+    if parent and not isinstance(cls, ast.ClassDef):
+        return "", f"ERROR: no class named {parent!r} in {{path}} to add {short} to. {has}"
+    lines = text.splitlines(keepends=True)
+    eol = "\r\n" if "\r\n" in text else "\n"
+    if cls is not None:
+        first = lines[cls.body[0].lineno - 1]
+        indent, at, gap = first[:len(first) - len(first.lstrip())], cls.end_lineno, eol
+    else:
+        last = tree.body[-1] if tree.body else None
+        main = isinstance(last, ast.If) and "__name__" in ast.unparse(last.test)
+        indent, at, gap = "", last.lineno - 1 if main else len(lines), eol * 2
+    head, rest = "".join(lines[:at]).rstrip(), "".join(lines[at:]).lstrip("\r\n")
+    new = textwrap.indent(sent, indent).replace("\r\n", "\n").replace("\n", eol)
+    return (head + eol + gap if head else "") + new + eol + (eol * 2 + rest if rest else ""), ""
 
 
 def delete_file(ctx: Ctx, path: str) -> str:
@@ -620,8 +698,9 @@ TOOLS: list[Tool] = [
     ),
     Tool(
         "replace_def",
-        "Replace one whole Python function, method (Class.method) or class, found by name, with new code. "
-        "No old text is needed, so it is the cheapest way to rewrite a function. Python files only.",
+        "Replace one whole Python function, method (Class.method) or class, found by name, with new code; a name not "
+        "in the file yet is added (before a trailing `if __name__` block, or at the end of the class). "
+        "No old text is needed, so it is the cheapest way to rewrite or add a function. Python files only.",
         {
             "type": "object",
             "properties": {

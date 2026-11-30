@@ -155,9 +155,30 @@ class Executor(unittest.TestCase):
         self.assertEqual(p.state, "done")
         self.assertIn("[PLAN step 1 of 2]", stub.sent[0])
         self.assertIn("Do not start step 2", stub.sent[0])
-        self.assertIn("[PLAN complete]", stub.sent[-1])
-        self.assertIn("`test -f a` passed", stub.sent[-1])
+        self.assertIn("every check passed again. No tool calls.", stub.sent[-1])  # clean plan: the short report
         self.assertEqual(plan.load(self.ws).state, "done")
+
+    def test_clean_plan_report_runs_no_tools(self):
+        self.plan("# Plan: g\n1. a\n2. b")
+        late = llm.Reply(text="report", calls=[_call("w", "write_file", {"path": "late", "content": "x"})], finish="tool_calls")
+        stub = Stub([say("did a"), say("did b"), late])
+        self.assertEqual(agent.run_plan(stub, self.messages, self.ctx, out=io.StringIO()), "report")
+        self.assertFalse((self.ws / "late").exists())  # the report request has no tools: the call is never run
+        self.assertEqual(self.messages[-1], {"role": "assistant", "content": "report"})
+
+    def test_check_failing_at_the_end_gets_the_full_round_without_a_checklist(self):
+        p = self.plan("# Plan: g\n1. make a | check: test -f a\n2. b")
+        busy = [llm.Reply(text=None, calls=[_call(f"r{i}", "run_shell", {"command": f"echo {i}"})], finish="tool_calls") for i in range(9)]
+        stub = Stub([llm.Reply(text=None, calls=[_call("w", "write_file", {"path": "a", "content": "x"})], finish="tool_calls"),
+                     say("wrote a"),
+                     llm.Reply(text=None, calls=[_call("d", "run_shell", {"command": "rm a"})], finish="tool_calls"),
+                     say("did b"), *busy, say("end")])
+        self.ctx.auto_checklist = True
+        self.assertEqual(agent.run_plan(stub, self.messages, self.ctx, out=io.StringIO()), "end")
+        self.assertTrue(any("`test -f a` FAILED" in str(s) and "Compare the work" in str(s) for s in stub.sent))  # step 2 broke step 1: the tool round
+        self.assertFalse(any(plan.CHECKLIST in s for s in stub.sent))  # 9 tool turns, still no second checklist
+        self.assertTrue(self.ctx.auto_checklist)  # switched back on after the round
+        self.assertEqual(p.state, "done")
 
     def test_failed_check_goes_back_then_blocks_and_pauses(self):
         p = self.plan("# Plan: g\n1. make a | check: test -f a\n2. other")
@@ -257,10 +278,24 @@ class Executor(unittest.TestCase):
         self.assertIn("not needed", out.getvalue())
         self.assertNotIn("none made", out.getvalue())
 
+    def test_auto_checklist_done_carries_on_and_one_shot_never_asks(self):
+        self.ctx.auto_checklist = True
+        steps = [llm.Reply(text=None, calls=[_call(f"c{i}", "run_shell", {"command": f"echo {i}"})], finish="tool_calls")
+                 for i in range(agent.AUTO_CHECKLIST_AT)]
+        msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "finished job"}]
+        out = io.StringIO()
+        self.assertEqual(agent.drive(Stub(steps + [say("DONE"), say("end")]), msgs, self.ctx, out=out), "end")
+        self.assertIsNone(self.ctx.plan)
+        self.assertIn("not needed", out.getvalue())
+        stub = Stub(steps + [say("end")])  # ONE SHOT: no CHECKLIST request at all
+        msgs = [{"role": "system", "content": agent.one_shot(agent.SYSTEM)}, {"role": "user", "content": "quick job"}]
+        self.assertEqual(agent.drive(stub, msgs, self.ctx, out=io.StringIO()), "end")
+        self.assertFalse(any(plan.CHECKLIST in str(s) for s in stub.sent))
+
     def test_plus_message_adds_a_step(self):
         p = self.plan("1. a\n2. b")
         p.state = "running"
-        with mock.patch.object(agent.ui, "steered", side_effect=[["+ also c"], [], [], [], []]):
+        with mock.patch.object(agent.ui, "plan_additions", side_effect=[["+ also c"], [], [], [], []]):
             agent.run_plan(Stub([say("a"), say("b"), say("c"), say("end")]), self.messages, self.ctx, out=io.StringIO())
         self.assertEqual([s.text for s in p.steps], ["a", "b", "also c (you)"])
         self.assertTrue(all(s.mark == "x" for s in p.steps))

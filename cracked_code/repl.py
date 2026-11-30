@@ -30,7 +30,7 @@ Keys
   Shift+Tab      mode: manual / Fuck It / INVESTIGATE (read only)
   Ctrl+O         details: reasoning, turns, diffs · Esc stops a task
   Ctrl+B         while a shell command runs: move it to the background and get the prompt back
-  Mid-task       type and press Enter to steer it; it reads your message before its next step
+  Mid-task       type and press Enter to queue the next task; it runs when this one finishes (Esc stops it to correct it)
   Ctrl-D         quits (the session is saved: cracked -c picks it up)
 Commands
 /undo    put the files back as they were before the last task, and forget that task
@@ -283,6 +283,7 @@ class Repl:
         self.started = datetime.datetime.now()
         self.prompt = None              # prompt.session() in a colour terminal; else plain input()
         self.draft = ""                 # text the next prompt starts with
+        self.pending: list[str] = []    # typed with Enter while a task ran: each runs as the next task, in order
         ctx.guard.explain = lambda why: agent.explain(self.model, self.messages,  # /clear and /model swap these
                                                       tools.schemas(ctx.vision, web=not ctx.incognito), why)
         ui.MODES = self.modes  # the status bar, the banner and the live footer show these
@@ -383,7 +384,11 @@ class Repl:
         while True:
             try:
                 prefix = ui.mode(self.ctx.guard, prompt=False) + ui.paint(ui.PROMPT, ui.NEON, bold=True)
-                task = self.read()
+                if self.pending:  # queued mid-task: shown as if typed now
+                    task = self.pending.pop(0)
+                    ui.out(prefix + task + ui.paint(f"  (queued{f', {len(self.pending)} more' if self.pending else ''})", ui.MUTED))
+                else:
+                    task = self.read()
             except (EOFError, KeyboardInterrupt):
                 print()
                 break
@@ -429,12 +434,13 @@ class Repl:
                 task = f"{task}\n\n{done}"
             self.messages.append(user_message(f"{task}\n\n{agent.INVESTIGATE}" if self.ctx.guard.investigate else task, [], self.ctx))
         watch = self.watching(hold=True)  # its done line closes the task, under the answer
-        answer, started = "", time.monotonic()
+        answer, started, finished = "", time.monotonic(), False
         try:
             with watch:
                 kw = dict(context=self.args.context, compact_at=self.args.compact_at)
                 answer = (agent.drive(self.model, self.messages, self.ctx, self.args.max_turns, **kw) if task is not None
                           else agent.run_plan(self.model, self.messages, self.ctx, **kw))
+            finished = True
         except KeyboardInterrupt:
             ui.out(ui.paint("stopped. The conversation is kept: type to carry on, or /undo to roll the files back."
                             + (" /plan carries on with the plan." if self.ctx.plan is not None and self.ctx.plan.state == "running" else ""),
@@ -443,8 +449,13 @@ class Repl:
             ui.out(ui.paint(f"{llm.failure(self.args.base_url, e)}. The conversation is kept; try again.", ui.CRIT))
             ui.notify(f"❌ <b>failed</b>: {ui._esc(llm.failure(self.args.base_url, e))}")
         finally:
-            # typed while it worked: the next prompt starts with it, and with anything queued it never read
-            self.put_draft("\n".join([*getattr(watch, "queue", []), getattr(watch, "typed", "")]).strip())
+            queued = list(getattr(watch, "queue", []))
+            if finished:  # queued lines run next, one task each; a half-typed line waits in the prompt
+                self.pending += queued
+                self.put_draft(getattr(watch, "typed", "").strip())
+            else:  # stopped or failed: you are at the keyboard, so nothing runs by itself; it all goes in the prompt
+                self.put_draft("\n".join([*self.pending, *queued, getattr(watch, "typed", "")]).strip())
+                self.pending = []
             self.save()
             ui.bell()
         if answer:  # finished pings at once; Ctrl+C means you are at the keyboard, so no ping

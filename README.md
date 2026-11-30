@@ -11,16 +11,16 @@ prompt, `pygments` for code colours), native tool calling, about 1,100 tokens of
 
 On a local GPU every prompt token costs reading time, so Cracked keeps the prompt lean and the turns few. On the
 same 11-task suite (68 checks), with the same model, every harness scored 68/68. Cracked was the fastest and used
-4–8× fewer tokens:
+7–9× fewer tokens:
 
 | Harness (median of 3 runs) | Qwen3.8 Flash-Next (Strata, local) | DeepSeek V4.1 Flash (cloud) |
 |---|---|---|
-| **Cracked Code** | **348 s** · 326k tok | **80 s** · 159k tok |
+| **Cracked Code** | **294 s** · 192k tok | **80 s** · 159k tok |
 | Claude Code | 592 s · 1.43M tok | 137 s · 1.10M tok |
 | Qwen Code | 825 s · 1.74M tok | 167 s · 1.31M tok |
 
 The local runs were on one RTX 5070 Ti (16 GB) with Qwen3.8 Flash-Next IQ3_S. Cracked's local numbers are from
-2026-11-28 (default settings: LOCKED IN and auto checklist on, ONE SHOT off; Strata's DFlash2 drafter); everything
+2026-11-29/30, v0.1.4 (default settings: LOCKED IN and auto checklist on, ONE SHOT off; Strata's DFlash2 drafter; runs 315 · 294 · 270 s); everything
 else is from 2026-11-07 (Strata's MTP drafter, about 7% slower decode). The suite itself is not in this repo yet.
 
 ### LOCKED IN on vs off (Cracked Code only)
@@ -36,7 +36,8 @@ for it in speed. It's on by default since v0.1.3. Same suite, Qwen3.8 on Strata,
 On, it's about 11% slower with 39% more tokens, all of it on the long tasks, where the ledger is restated and the
 history stays bigger; the short tasks take the same time either way. It's on by default because in our own use on
 hard, long tasks it often finishes sooner overall: the model forgets less and needs fewer corrections. For quick
-jobs, `/lockedin off` gives back the speed.
+jobs, `/lockedin off` gives back the speed. These on/off runs are from v0.1.3; v0.1.4 cut the default (on) to 294 s · 192k
+(see the table above).
 
 Design stance: the harness has no opinion about what the model may work on. It has exactly one behavioural
 rule, *don't wreck the work*, and three mechanical safeties so that damage is always recoverable.
@@ -58,7 +59,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.3`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.4`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -106,7 +107,8 @@ bubblewrap jail the live tests use. [docs/gotchas.md](docs/gotchas.md) has the e
 Type a task at `>_`. While it runs, one spinner line says what the model is doing (reading, thinking, writing, or
 which tool), and each finished tool call is one line. The answer comes under a neon bar, and a rule closes the task
 with its time and the files changed. **Ctrl+O** shows full detail (reasoning, turns, diffs). **Esc** stops the
-task. Type while it works and press Enter to steer it: the model reads your message before its next step.
+task. Type while it works and press Enter to queue your next task: it runs when this one finishes (Esc or Ctrl+C
+to stop and correct a task instead).
 
 **Shift+Tab** cycles the mode:
 - **manual**: approvals ask
@@ -143,7 +145,7 @@ task. Type while it works and press Enter to steer it: the model reads your mess
 | **Ctrl+O** | details: reasoning, every turn, diffs. Toggles, and replays the session in the other view |
 | **Esc** | stop the task. The conversation is kept: type to carry on, or `/undo` |
 | **Ctrl+B** | move a running shell command to the background (`/jobs` lists and kills them) |
-| type + **Enter** mid-task | steer it; `+ something` adds a step to a running plan |
+| type + **Enter** mid-task | queue the next task; `+ something` adds a step to a running plan |
 
 ### Modes for long and quick tasks
 

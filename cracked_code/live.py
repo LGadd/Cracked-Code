@@ -1,7 +1,7 @@
 """The terminal while a task runs: one spinner line saying what the model is doing, and under it
 your own input box between two rules, so what you type never shares a line with the status.
-The REPL's keys (Ctrl+O, Shift+Tab) work mid-task. Enter queues what you typed for the model:
-it reads it before its next step (agent.run drains `queue`). Colour terminals only (ui.ON):
+The REPL's keys (Ctrl+O, Shift+Tab) work mid-task. Enter queues what you typed as the next task: it runs
+when this one finishes (repl.run_task takes `queue`); there is no steering. Colour terminals only (ui.ON):
 pipes keep the plain lines.
 
 Costs no context: everything shown comes from the stream and the tool calls already made.
@@ -201,7 +201,7 @@ class Live:
         if not rows or ui.cells(rows[-1]) == room:
             rows.append("")  # the caret wraps to a row of its own
         rows = rows[-INPUT_ROWS:]
-        hint = "" if self.typed else ui.paint(" type to steer the model, Enter sends it", ui.MUTED)
+        hint = "" if self.typed else ui.paint(" type the next task, Enter queues it", ui.MUTED)
         body = [ui.paint(PROMPT if i == 0 else " " * len(PROMPT), ui.NEON, bold=True) + r
                 + (ui.paint("▌", ui.NEON) + hint if i == len(rows) - 1 else "") for i, r in enumerate(rows)]
         return [rule, *body, rule]
@@ -304,7 +304,7 @@ class Live:
         elif not data.startswith(b"\x1b"):  # arrows and other escape sequences are ignored
             for ch in data.decode(errors="ignore"):
                 if ch in "\r\n":
-                    self.steer()
+                    self.queue_line()
                 elif ch.isprintable():
                     self.typed += ch
         else:
@@ -312,8 +312,8 @@ class Live:
         with self.lock:  # show the keystroke now, not on the next spinner tick
             self._draw()
 
-    def steer(self) -> None:
-        """Enter mid-task: queue the typed line; the model reads it before its next step."""
+    def queue_line(self) -> None:
+        """Enter mid-task: queue the typed line as the next task (a `+ step` line joins a running plan instead)."""
         word, _, arg = self.typed.strip().partition(" ")
         if word == "/jobs":  # answered now, not queued: a stuck command blocks the queue
             ui.out(ui.paint(tools.jobs_command(arg), ui.INK2))
@@ -321,7 +321,7 @@ class Live:
             ui.out(ui.MODE_CMDS[word](arg))
         elif self.typed.strip():
             self.queue.append(self.typed.strip())
-            ui.out(ui.paint(f"  queued for the model: {self.typed.strip()}", ui.INK2))
+            ui.out(ui.paint(f"  queued, runs after this task: {self.typed.strip()}", ui.INK2))
         self.typed = ""
 
     @contextlib.contextmanager

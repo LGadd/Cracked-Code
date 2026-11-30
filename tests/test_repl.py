@@ -137,6 +137,32 @@ class Commands(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
+    def _task_with_queue(self, drive):
+        class Watch(contextlib.nullcontext):
+            queue, typed = ["two", "three"], "half"
+        self.r.watching = lambda hold=False: Watch()
+        with mock.patch.object(safety, "snapshot"), mock.patch.object(safety, "head", return_value=None), \
+                mock.patch.object(agent, "drive", side_effect=drive), mock.patch.object(self.r, "save"), \
+                mock.patch.object(self.r, "ping_done"), mock.patch.object(ui, "bell"), mock.patch.object(ui, "out"):
+            self.r.run_task("one")
+
+    def test_queued_lines_run_next_in_order_after_the_task_finishes(self):
+        self._task_with_queue(lambda *a, **k: "ok")
+        self.assertEqual((self.r.pending, self.r.draft), (["two", "three"], "half"))
+        ran = []
+        self.r.run_task = ran.append
+        self.r.read = mock.Mock(side_effect=EOFError)
+        with mock.patch.object(ui, "out"), mock.patch.object(ui, "record"), mock.patch.object(self.r, "save"):
+            self.r.loop()
+        self.assertEqual(ran, ["two", "three"])
+
+    def test_a_stopped_task_puts_the_queue_in_the_prompt_and_runs_nothing(self):
+        self.r.pending = ["older"]
+        def stop(*a, **k):
+            raise KeyboardInterrupt
+        self._task_with_queue(stop)
+        self.assertEqual((self.r.pending, self.r.draft), ([], "older\ntwo\nthree\nhalf"))
+
     def test_mode_switches_apply_now_save_to_config_and_show(self):
         """2026-11-28: /lockedin, /oneshot, /autochecklist switch the modes the dashboard used to own."""
         cfg = self.ws / "config.toml"
@@ -356,7 +382,7 @@ class CrackedMd(unittest.TestCase):
         import tempfile
         from pathlib import Path
         from cracked_code import agent, repl, safety, tools
-        self.assertNotIn(agent.CRACKED_MD, agent.SYSTEM)  # SYSTEM names the file only for its ## Layout line
+        self.assertNotIn("CRACKED.md", agent.SYSTEM)  # named there, it read as an order to create one (14 of 99 runs, 2026-11-28)
         with tempfile.TemporaryDirectory() as d:
             ctx = tools.Ctx(workspace=Path(d), guard=safety.Guard(Path(d), assume_yes=True))
             named = repl.user_message("please create a cracked.md for this folder", [], ctx)["content"]

@@ -197,6 +197,22 @@ class Fixes(unittest.TestCase):
         self.assertEqual(sorted(f.name for f in (self.ws / ".cracked/out").iterdir()), ["2-b.txt", "3-c.txt"])
 
 
+class Scratch(Fixes):
+    def test_makes_the_folder_and_prunes_only_old_entries(self):
+        tmp = self.ws / ".cracked" / "tmp"
+        tmp.mkdir(parents=True)
+        (tmp / "old.py").write_text("x")
+        (tmp / "olddir").mkdir()
+        (tmp / "new.py").write_text("x")
+        day_ago = time.time() - 2 * 86400
+        os.utime(tmp / "old.py", (day_ago, day_ago))
+        os.utime(tmp / "olddir", (day_ago, day_ago))
+        tools.scratch(self.ws)
+        self.assertEqual(sorted(p.name for p in tmp.iterdir()), ["new.py"])
+        self.assertEqual((self.ws / ".cracked" / ".gitignore").read_text(), "*\n")
+        tools.scratch(self.ws / "missing" / "deeper")  # a fresh workspace: made, no error
+
+
 class EditHelp(Fixes):
     """A failed edit shows the nearest text, a broken file is flagged, several edits go in one call."""
 
@@ -265,10 +281,48 @@ class ReplaceDef(Fixes):
         tools.replace_def(self.ctx, "m.py", "top", "    def top():\n        return 5")
         self.assertTrue((self.ws / "m.py").read_text().endswith("def top():\n    return 5\n"))
 
-    def test_unknown_name_lists_what_is_there_and_changes_nothing(self):
+    def test_a_new_top_level_name_is_added_at_the_end(self):
         (self.ws / "m.py").write_text(self.SRC)
-        out = tools.replace_def(self.ctx, "m.py", "missing", "def missing(): pass")
-        self.assertIn("A.f, A.g, top", out)
+        out = tools.replace_def(self.ctx, "m.py", "extra", "def extra():\n    return 9")
+        self.assertIn("added extra", out)
+        self.assertEqual((self.ws / "m.py").read_text(), self.SRC + "\n\ndef extra():\n    return 9\n")
+
+    def test_a_new_name_goes_before_a_trailing_main_block(self):
+        (self.ws / "m.py").write_text("def a():\n    pass\n\n\nif __name__ == \"__main__\":\n    a()\n")
+        tools.replace_def(self.ctx, "m.py", "b", "def b():\n    return a()")
+        self.assertEqual((self.ws / "m.py").read_text(),
+                         "def a():\n    pass\n\n\ndef b():\n    return a()\n\n\nif __name__ == \"__main__\":\n    a()\n")
+
+    def test_a_new_method_goes_at_the_end_of_its_class(self):
+        (self.ws / "m.py").write_text(self.SRC)
+        tools.replace_def(self.ctx, "m.py", "A.h", "def h(self):\n    return 2")
+        self.assertIn("    def g(self):\n        return 1\n\n    def h(self):\n        return 2\n\n\ndef top():",
+                      (self.ws / "m.py").read_text())
+
+    def test_the_same_code_under_a_new_name_renames_in_place(self):
+        (self.ws / "m.py").write_text(self.SRC)
+        out = tools.replace_def(self.ctx, "m.py", "start", "def start():\n    return 0")
+        self.assertIn("renamed top to start", out)
+        self.assertEqual((self.ws / "m.py").read_text(), self.SRC.replace("def top", "def start"))
+        tools.replace_def(self.ctx, "m.py", "begin", "def begin():\n    return 1")  # changed code: added, nothing lost
+        self.assertIn("def start():\n    return 0\n\n\ndef begin():", (self.ws / "m.py").read_text())
+
+    def test_a_method_sent_without_its_class_goes_into_the_only_class(self):
+        (self.ws / "m.py").write_text(self.SRC)
+        tools.replace_def(self.ctx, "m.py", "h", "def h(self):\n    return 2")
+        self.assertIn("        return 1\n\n    def h(self):", (self.ws / "m.py").read_text())
+        (self.ws / "two.py").write_text("class A:\n    pass\n\n\nclass B:\n    pass\n")
+        self.assertIn("name it as Class.h", tools.replace_def(self.ctx, "two.py", "h", "def h(self): pass"))
+
+    def test_unknown_name_that_cannot_be_added_lists_what_is_there_and_changes_nothing(self):
+        (self.ws / "m.py").write_text(self.SRC)
+        for name, code, says in (("topp", "def topp(): pass", "did you mean 'top'"),   # a typo: no second copy
+                                 ("missing", "def other(): pass", "defines only missing"),  # code names something else
+                                 ("B.f", "def f(): pass", "no class named 'B'")):
+            out = tools.replace_def(self.ctx, "m.py", name, code)
+            self.assertIn(says, out)
+            self.assertIn("A.f, A.g, top", out)
+            self.assertIn("m.py", out)
         self.assertEqual((self.ws / "m.py").read_text(), self.SRC)
         (self.ws / "n.txt").write_text("not python (")
         self.assertIn("Use edit_file", tools.replace_def(self.ctx, "n.txt", "x", "def x(): pass"))
