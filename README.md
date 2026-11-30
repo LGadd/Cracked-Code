@@ -60,7 +60,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.7`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.8`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -221,14 +221,15 @@ All of them, with defaults, are in [docs/setup.md](docs/setup.md). The ones peop
 
 ## Project instructions: CRACKED.md
 
-`CRACKED.md` holds your standing instructions for one project, the same idea as a `CLAUDE.md` or `AGENTS.md` file.
-Put it in the project's root folder. Cracked adds it to the system prompt at every start, so the model follows it
-in every session without being told again.
+`CRACKED.md` holds your standing instructions for one project, the same idea as a `CLAUDE.md` file. Put it in the
+project's root folder. Cracked adds it to the system prompt at every start, so the model follows it in every
+session without being told again.
 
-- Only one project file is loaded. If the folder has a `CRACKED.md`, that is the one, and `AGENTS.md` is ignored.
-  If it has no `CRACKED.md`, `AGENTS.md` is loaded in its place.
-- Instructions for every project go in `~/.config/cracked/CRACKED.md`. The project's own file is added after it, so
-  the project wins where they disagree.
+- Instructions for every project go in a global file, `~/.config/cracked/AGENTS.md`. It is optional.
+- Those are the only two files loaded. If both exist, both are added: the global `AGENTS.md` first, then the
+  project's `CRACKED.md`, each under a heading that names the file. The project file comes last, so it wins where
+  they disagree.
+- An `AGENTS.md` inside a project folder is not read.
 - `/init` drafts a `CRACKED.md` from your repo. Edits to the file take effect at the next start.
 - Keep it short: it is sent with every request, and anything past 20,000 characters is cut. Write what the model
   cannot work out from the code (commands, conventions, things to leave alone), not what it can.

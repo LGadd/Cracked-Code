@@ -509,17 +509,18 @@ class Fold(unittest.TestCase):
 
 
 class Instructions(unittest.TestCase):
-    def test_global_then_project_with_agents_fallback(self):
+    def test_global_agents_then_project_cracked_and_nothing_else(self):
         with tempfile.TemporaryDirectory() as ws, tempfile.TemporaryDirectory() as cfg:
             ws, cfg = Path(ws), Path(cfg)
             self.assertEqual(agent.instructions(ws, cfg), ("", []))
-            (ws / "AGENTS.md").write_text("agents rule")
-            self.assertIn("agents rule", agent.instructions(ws, cfg)[0])
+            (ws / "AGENTS.md").write_text("old project rule")
+            (cfg / "CRACKED.md").write_text("old global rule")
+            self.assertEqual(agent.instructions(ws, cfg), ("", []))  # the two files 0.1.7 loaded are not read
+            (cfg / "AGENTS.md").write_text("global rule")
             (ws / "CRACKED.md").write_text("project rule")
-            (cfg / "CRACKED.md").write_text("global rule")
             text, names = agent.instructions(ws, cfg)
-            self.assertNotIn("agents rule", text)  # CRACKED.md replaces AGENTS.md
-            self.assertLess(text.index("global rule"), text.index("project rule"))  # project wins a conflict
+            self.assertNotIn("old", text)
+            self.assertLess(text.index("AGENTS.md\nglobal rule"), text.index("## Instructions from CRACKED.md\nproject rule"))
             self.assertEqual(len(names), 2)
 
     def test_huge_file_is_cut(self):

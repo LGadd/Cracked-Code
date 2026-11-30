@@ -65,7 +65,7 @@ DESCRIBE = dict(ln.split(None, 1) for ln in HELP.splitlines() if ln.startswith("
 BTW = ("[Side question between tasks. Answer briefly from this conversation and what you know. "
        "No tools. This exchange is not kept.]\n\n{q}")
 INIT = ("Write CRACKED.md in the workspace root. Read the README, build files and CI config first. "
-        "If CRACKED.md or AGENTS.md exists, improve it instead of starting over.")  # user_message adds agent.CRACKED_MD
+        "If CRACKED.md exists, improve it instead of starting over.")  # user_message adds agent.CRACKED_MD
 KEEP_SESSIONS = 20
 HISTORY = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "cracked" / "history"
 

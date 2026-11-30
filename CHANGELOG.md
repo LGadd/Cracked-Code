@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8 (2026-11-30)
+
+- **Instruction files: a global `AGENTS.md` and a project `CRACKED.md`, nothing else.** Rules for every project go
+  in `~/.config/cracked/AGENTS.md`; rules for one project go in `CRACKED.md` in its root folder. If both exist, both
+  are added to the system prompt, `AGENTS.md` first and `CRACKED.md` second, each under a heading that names the file.
+- **Changed from 0.1.7:** the global file used to be `~/.config/cracked/CRACKED.md` (rename it to `AGENTS.md`), and
+  an `AGENTS.md` in a project folder used to stand in for a missing `CRACKED.md` (it is no longer read: put the
+  rules in `CRACKED.md`).
+
 ## 0.1.7 (2026-11-30)
 
 - **`/incognito` keeps the conversation off the disk.** It used to turn the web tools off and nothing else. Now,

@@ -185,10 +185,9 @@ INSTRUCTIONS_MAX = 20_000  # chars per file; a huge file would quietly eat the c
 def instructions(workspace: Path, config_dir: Path) -> tuple[str, list[str]]:
     """User + project instruction files for the end of the system prompt, and the names loaded.
 
-    ~/.config/cracked/CRACKED.md applies everywhere; the workspace's CRACKED.md (or cracked.md,
-    else AGENTS.md) applies to this project and comes last, so it wins a conflict."""
-    found = [config_dir / "CRACKED.md"]
-    found += [next((p for n in ("CRACKED.md", "cracked.md", "AGENTS.md") if (p := workspace / n).is_file()), workspace / "CRACKED.md")]
+    ~/.config/cracked/AGENTS.md applies everywhere; the workspace's CRACKED.md (or cracked.md) applies to this
+    project and comes last, so it wins a conflict. Nothing else is loaded."""
+    found = [config_dir / "AGENTS.md", next((p for n in ("CRACKED.md", "cracked.md") if (p := workspace / n).is_file()), workspace / "CRACKED.md")]
     text, names = "", []
     for p in found:
         if not p.is_file():

@@ -330,8 +330,9 @@ questions** — pick the sensible option, say which in one line, carry on, unles
 check with them (added 2026-11-04); answer first, short; analyse big output with a command.
 
 **Instruction files (added 2026-11-06, `agent.instructions()`).** At startup the system prompt
-gets `~/.config/cracked/CRACKED.md` (every project) and then the workspace's `CRACKED.md`
-(or `cracked.md`, else `AGENTS.md`), each under its own heading. The project file comes last, so it
+gets `~/.config/cracked/AGENTS.md` (every project) and then the workspace's `CRACKED.md`
+(or `cracked.md`), each under its own heading, and nothing else (since 2026-11-30; before, the global file was
+`~/.config/cracked/CRACKED.md` and a workspace `AGENTS.md` stood in for a missing `CRACKED.md`). The project file comes last, so it
 wins a conflict. Each file is capped at 20 000 chars. A startup line shows what loaded. The files are read once,
 so edits take effect on the next start or `/resume`.
 
