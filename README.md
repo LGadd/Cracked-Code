@@ -11,20 +11,21 @@ prompt, `pygments` for code colours), native tool calling, about 1,100 tokens of
 
 On a local GPU every prompt token costs reading time, so Cracked keeps the prompt lean and the turns few. On the
 same 11-task suite (68 checks), with the same model, every harness scored 68/68. Cracked was the fastest and used
-4–10× fewer tokens:
+3–10× fewer tokens:
 
 | Harness (median of 3 runs) | Qwen3.8 Flash-Next (Strata, local) | DeepSeek V4.1 Flash (cloud) |
 |---|---|---|
 | **Cracked Code** | **294 s** · 192k tok | **45 s** · 137k tok |
 | Claude Code | 569 s · 1.03M tok | 106 s · 1.16M tok |
-| Pi | 666 s · 765k tok | not run |
+| Pi | 666 s · 765k tok | 122 s · 454k tok |
 | Qwen Code | 763 s · 1.75M tok | 116 s · 1.36M tok |
 
 The local runs were on one RTX 5070 Ti (16 GB) with Qwen3.8 Flash-Next IQ3_S. Cracked's local numbers are from
 2026-11-29/30, v0.1.4 (default settings: LOCKED IN and auto checklist on, ONE SHOT off; Strata's DFlash2 drafter; runs 315 · 294 · 270 s); Claude Code 2.1.332
 and Qwen Code 0.26.6 were re-run locally on 2026-11-30 with the same drafter (Claude Code 569 · 604 · 552 s, Qwen Code 766 · 763 · 711 s). [Pi](https://github.com/badlogic/pi-mono) (pi-coding-agent 0.73.1, default settings) was
 added on 2026-11-30 with the same model and drafter (604 · 666 · 671 s); Cracked was faster on 10 of the 11 tasks, level on the other, and used fewer tokens on all 11. The DeepSeek column was
-re-run for all three on 2026-11-30 (Cracked v0.1.4, Claude Code 2.1.332, Qwen Code 0.26.6, via Ollama Cloud). The suite itself is not in this repo yet.
+re-run for all three on 2026-11-30 (Cracked v0.1.4, Claude Code 2.1.332, Qwen Code 0.26.6, via Ollama Cloud); Pi was run on DeepSeek on 2026-12-01
+(160 · 122 · 106 s), and Cracked was faster with fewer tokens on all 11 tasks. The suite itself is not in this repo yet.
 
 ### LOCKED IN on vs off (Cracked Code only)
 

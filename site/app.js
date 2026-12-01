@@ -54,7 +54,7 @@ if (term && !still) {
 // Benchmarks: switch model; bar widths are relative to the slowest harness; a null row (harness not run) hides its bar.
 const DATA = {
   local: { rows: [[294, "192k"], [569, "1.03M"], [666, "765k"], [763, "1.75M"]], note: "<b>2.60× faster</b> than Qwen Code, <b>2.27×</b> faster than Pi, <b>1.94×</b> faster than Claude Code." },
-  ds: { rows: [[45, "137k"], [106, "1.16M"], null, [116, "1.36M"]], note: "<b>2.58× faster</b> than Qwen Code, <b>2.36×</b> faster than Claude Code. 45 s for all 11 tasks." },
+  ds: { rows: [[45, "137k"], [106, "1.16M"], [122, "454k"], [116, "1.36M"]], note: "<b>2.71× faster</b> than Pi, <b>2.58×</b> faster than Qwen Code, <b>2.36×</b> faster than Claude Code. 45 s for all 11 tasks." },
 };
 const bars = [...document.querySelectorAll("#chart .bar")];
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
