@@ -9,23 +9,38 @@ A small, fast coding agent for the terminal, **built for Qwen3.8 Flash-Next on
 model and server tuned and tested before a release; others work, best effort (see Requirements). Pure Python, two small dependencies (`prompt_toolkit` for the
 prompt, `pygments` for code colours), native tool calling, about 1,100 tokens of fixed prompt.
 
-On a local GPU every prompt token costs reading time, so Cracked keeps the prompt lean and the turns few. On the
-same 11-task suite (68 checks), with the same model, every harness scored 68/68. Cracked was the fastest and used
-3–10× fewer tokens:
+On a local GPU every prompt token costs reading time, so Cracked keeps the prompt lean and the turns few. We ran the
+same 11-task suite (68 checks) with four harnesses on three models, two local and one in the cloud, 3 runs each. Every
+harness scored 68/68 in every run. Cracked was the fastest on every model, 1.9–3.4× faster, and used 3.3–11.5× fewer tokens:
 
-| Harness (median of 3 runs) | Qwen3.8 Flash-Next (Strata, local) | DeepSeek V4.1 Flash (cloud) |
-|---|---|---|
-| **Cracked Code** | **294 s** · 192k tok | **45 s** · 137k tok |
-| Claude Code | 569 s · 1.03M tok | 106 s · 1.16M tok |
-| Pi | 666 s · 765k tok | 122 s · 454k tok |
-| Qwen Code | 763 s · 1.75M tok | 116 s · 1.36M tok |
+| Harness (median of 3 runs) | Qwen3.8 Flash-Next IQ3_S (local) | Swift 1.5 IQ2_XS (local) | DeepSeek V4.1 Flash (cloud) |
+|---|---|---|---|
+| **Cracked Code** | **294 s** · 192k tok | **138 s** · 143k tok | **45 s** · 137k tok |
+| Claude Code | 569 s · 1.03M tok | 375 s · 1.17M tok | 106 s · 1.16M tok |
+| Pi | 666 s · 765k tok | 347 s · 620k tok | 122 s · 454k tok |
+| Qwen Code | 763 s · 1.75M tok | 465 s · 1.64M tok | 116 s · 1.36M tok |
 
-The local runs were on one RTX 5070 Ti (16 GB) with Qwen3.8 Flash-Next IQ3_S. Cracked's local numbers are from
-2026-11-29/30, v0.1.4 (default settings: LOCKED IN and auto checklist on, ONE SHOT off; Strata's DFlash2 drafter; runs 315 · 294 · 270 s); Claude Code 2.1.332
-and Qwen Code 0.26.6 were re-run locally on 2026-11-30 with the same drafter (Claude Code 569 · 604 · 552 s, Qwen Code 766 · 763 · 711 s). [Pi](https://github.com/badlogic/pi-mono) (pi-coding-agent 0.73.1, default settings) was
-added on 2026-11-30 with the same model and drafter (604 · 666 · 671 s); Cracked was faster on 10 of the 11 tasks, level on the other, and used fewer tokens on all 11. The DeepSeek column was
-re-run for all three on 2026-11-30 (Cracked v0.1.4, Claude Code 2.1.332, Qwen Code 0.26.6, via Ollama Cloud); Pi was run on DeepSeek on 2026-12-01
-(160 · 122 · 106 s), and Cracked was faster with fewer tokens on all 11 tasks. The suite itself is not in this repo yet.
+| Cracked is… | on Qwen3.8 IQ3_S | on Swift 1.5 | on DeepSeek |
+|---|---|---|---|
+| vs Claude Code | 1.94× faster · 5.4× fewer tokens | 2.71× faster · 8.2× fewer | 2.36× faster · 8.5× fewer |
+| vs Pi | 2.27× faster · 4.0× fewer tokens | 2.51× faster · 4.3× fewer | 2.71× faster · 3.3× fewer |
+| vs Qwen Code | 2.60× faster · 9.1× fewer tokens | 3.36× faster · 11.5× fewer | 2.56× faster · 9.9× fewer |
+
+Against Pi, the lean harness, Cracked was faster on 10 of 11 tasks on Qwen3.8 (level on the other) and on all 11 on Swift and
+DeepSeek, and used fewer tokens on every task on all three models.
+
+How they were run:
+- **Local:** one RTX 5070 Ti (16 GB), Strata with its DFlash2 drafter. Swift 1.5 is built on Qwen3.8 Flash-Next and runs at
+  about twice the decode speed of IQ3_S, so every harness is quicker on it.
+- **Versions:** Cracked v0.1.4 on Qwen3.8 and DeepSeek, v0.1.10 on Swift (default settings: LOCKED IN and auto checklist on,
+  ONE SHOT off); Claude Code 2.1.332; Qwen Code 0.26.6; [Pi](https://github.com/badlogic/pi-mono) (pi-coding-agent 0.73.1),
+  all with default settings. Everything auto-approved, as `cracked --yes`.
+- **Dates:** Qwen3.8: Cracked 2026-11-29/30 (runs 315 · 294 · 270 s), Claude Code and Qwen Code 2026-11-30, Pi 2026-11-30.
+  Swift: Cracked, Claude Code and Qwen Code 2026-11-30, Pi 2026-12-01. DeepSeek (via Ollama Cloud): Cracked, Claude Code and
+  Qwen Code 2026-11-30, Pi 2026-12-01.
+- On Qwen3.8, Cracked's runs used an older Strata engine (0.1.66) than some of the others' (0.1.70), which, if anything, favoured them.
+
+The suite itself is not in this repo yet.
 
 ### LOCKED IN on vs off (Cracked Code only)
 
