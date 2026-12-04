@@ -215,9 +215,19 @@ class Executor(unittest.TestCase):
         stub = Stub([say("did a"), say("did b"), say("end")])
         out = io.StringIO()
         self.assertEqual(agent.run_plan(stub, self.messages, self.ctx, out=out), "end")
-        self.assertIn("could not run (command not found), dropped", out.getvalue())
+        self.assertIn("could not run (not a command), dropped", out.getvalue())
         self.assertEqual([s.mark for s in p.steps], ["x", "x"])
         self.assertEqual(len(p.replanned), 0)
+
+    def test_check_that_runs_a_data_file_is_dropped(self):
+        p = self.plan("# Plan: g\n1. a")
+        (self.ctx.workspace / "pic.png").write_bytes(b"x")
+        p.steps[0].check = "./pic.png exists"  # a path passes parse; the shell exits 126 on it every time
+        stub = Stub([say("did a"), say("end")])
+        out = io.StringIO()
+        self.assertEqual(agent.run_plan(stub, self.messages, self.ctx, out=out), "end")
+        self.assertIn("dropped: ./pic.png exists", out.getvalue())
+        self.assertEqual(p.steps[0].mark, "x")
 
     def test_manual_pauses_after_each_step_for_the_menu(self):
         p = self.plan("# Plan: g\n1. a\n2. b")

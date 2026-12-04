@@ -327,8 +327,9 @@ def run_plan(llm, messages: list[dict], ctx: tools.Ctx, out=None, context: int =
                 if not s.check:
                     break
                 ok, output = run_check(ctx, s.check)
-                if output.startswith("[exit 127]"):  # command not found: the check is broken, not the step
-                    say(f". plan check could not run (command not found), dropped: {s.check}")
+                # 127 not found / 126 not executable (`img.png exists` ran the PNG, 2026-12-04): the check is broken, not the step
+                if output.startswith(("[exit 127]", "[exit 126]")):
+                    say(f". plan check could not run (not a command), dropped: {s.check}")
                     s.check = ""
                     break
                 say(f". plan check {'passed' if ok else 'failed'}: {s.check}")
