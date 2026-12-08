@@ -167,6 +167,33 @@ class Executor(unittest.TestCase):
         self.assertIn("every check passed again. No tool calls.", stub.sent[-1])  # clean plan: the short report
         self.assertEqual(plan.load(self.ws).state, "done")
 
+    def test_step_turn_limit_is_plan_step_turns_not_max_turns(self):
+        """2026-12-07: a step stopped at 25 turns said "max_turns=25" while max_turns was -1."""
+        self.plan("# Plan: g\n1. a")
+        self.ctx.step_turns = 2
+        busy = [llm.Reply(text=None, calls=[_call(f"r{i}", "run_shell", {"command": f"echo {i}"})], finish="tool_calls") for i in range(2)]
+        out = io.StringIO()
+        agent.run_plan(Stub(busy + [say("report"), say("replan")]), self.messages, self.ctx, out=out)
+        self.assertIn("out of turns (plan_step_turns=2)", out.getvalue())
+
+    def test_plan_done_ticks_the_rest_and_their_checks_still_run(self):
+        """jamie-pi 2026-12-05: step 1 did all 4 steps, then 3 turns each said "already done"."""
+        p = self.plan("# Plan: g\n1. a\n2. b\n3. c | check: test -f c\n4. d")
+        (self.ws / "c").write_text("x")
+        stub = Stub([say("did a"), say("PLAN DONE: step 1 already covered b, c and d"), say("report")])
+        self.assertEqual(agent.run_plan(stub, self.messages, self.ctx, out=io.StringIO()), "report")
+        self.assertEqual([s.mark for s in p.steps], ["x"] * 4)
+        self.assertIn("already done", p.steps[3].result)
+        self.assertEqual(len(stub.sent), 3)  # step 1, step 2, the report: steps 3 and 4 cost no turns
+        self.assertIn("PLAN DONE", stub.sent[0])  # the step message offers it
+
+    def test_plan_done_with_a_false_claim_gets_the_tool_round(self):
+        p = self.plan("# Plan: g\n1. a\n2. make c | check: test -f c")
+        stub = Stub([say("PLAN DONE: all of it"), say("fixed it")])
+        self.assertEqual(agent.run_plan(stub, self.messages, self.ctx, out=io.StringIO()), "fixed it")
+        self.assertTrue(any("`test -f c` FAILED" in str(x) for x in stub.sent))  # the claim was checked, not trusted
+        self.assertEqual(p.state, "done")
+
     def test_clean_plan_report_runs_no_tools(self):
         self.plan("# Plan: g\n1. a\n2. b")
         late = llm.Reply(text="report", calls=[_call("w", "write_file", {"path": "late", "content": "x"})], finish="tool_calls")

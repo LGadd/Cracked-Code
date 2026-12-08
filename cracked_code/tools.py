@@ -27,13 +27,14 @@ from . import plan as plan_mod  # "plan" is also a Ctx field
 
 READ_BUDGET = 8000  # chars per read_file page; the model pages on with offset
 SPILL_AT = 6000     # longer tool output goes to a file; only a preview enters context (2000 cost a read-back turn)
+SPILL_AT_SUB = 64000  # spawn_agents reports: they ARE the result; a 60k audit spilled and took 7 read-back turns (jamie-pi 2026-12-05)
 PREVIEW = 600       # chars kept from each end of a spilled output
 SHELL_TIMEOUT_MAX = 3600  # config `shell_timeout_max`: longest run_shell timeout in seconds; 0 = no limit
 
 
 def spill(ctx: "Ctx", text: str, tool: str) -> str:
     """Keep big output out of the conversation: save it, return head + tail + path."""
-    if len(text) <= SPILL_AT:
+    if len(text) <= (SPILL_AT_SUB if tool == "spawn_agents" else SPILL_AT):
         return text
     if ctx.incognito:  # no copy on disk. shortcut: the middle is lost, the model re-runs narrower; spill to RAM if that bites
         return (f"{text[:PREVIEW]}\n... [{len(text) - 2 * PREVIEW} chars not shown and not kept (incognito mode): "
@@ -96,9 +97,11 @@ class Ctx:
     plan_handoff: bool = False  # todo_write or auto_checklist made a checklist: agent.drive hands it to run_plan
     plan_ask: bool = False      # the plan waits for the user: the REPL shows the plan menu (y auto, m manual, e edit, n no)
     auto_checklist: bool = False  # config auto_checklist: ask for a checklist when a long task has none
+    step_turns: int = 25       # config plan_step_turns: round trips a plan step gets before it counts as stuck; < 1 = no limit
     task: str = ""              # first line of the user's latest task (a model checklist's goal)
     stopped: str = ""           # why agent.run stopped early (stuck, out of turns, empty); "" = the model finished
     snapped: bool = False       # the REPL has just snapshotted: the loop's first turn skips its own
+    llm: object = None  # the model, for spawn_agents (agent._loop sets it)
     backgrounded: int | None = None  # set by run_shell when the user pressed Ctrl+B: the loop hands the turn back
 
 
@@ -802,6 +805,7 @@ TOOLS.append(Tool(
 ))
 BY_NAME = {t.name: t for t in TOOLS}
 WEB = ("web_search", "web_fetch")  # what /incognito turns off
+SUBAGENTS = False  # /subagents (config `subagents`): spawn_agents is offered to the model only when on
 
 
 def attach_pending(ctx: Ctx, result: str, call_id: str = "") -> dict:
@@ -825,7 +829,7 @@ def schemas(vision: bool = False, web: bool = True) -> list[dict]:
         return {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}
     return [
         schema(t) for t in TOOLS
-        if (vision or t.name != "see_image") and (web or t.name not in WEB)
+        if (vision or t.name != "see_image") and (web or t.name not in WEB) and (SUBAGENTS or t.name != "spawn_agents")
     ]
 
 

@@ -23,8 +23,8 @@
 - **Typing while a plan waits** is an ordinary message; afterwards the harness says which step the plan waits at.
 - **Shift+Tab:** no PLAN stop. Shift+Tab is on hold with the LOCKED IN combo (`ideas.md`).
 - **Replanned steps** are remembered only while Cracked runs: after a restart, a step can be replanned once more.
-- **Per-step turn limit, check tries and timeout** are constants (`agent.STEP_TURNS = 25`, `CHECK_TRIES = 3`,
-  `CHECK_TIMEOUT = 600`), not config keys.
+- **Per-step turn limit** is the config key `plan_step_turns` (default 25, -1 = no limit; since 2026-12-07, before that the
+  constant `agent.STEP_TURNS`). **Check tries and timeout** are constants (`CHECK_TRIES = 3`, `CHECK_TIMEOUT = 600`).
 - **The final check** is a normal step: the model can fix small gaps itself instead of adding new steps.
 
 Written 2026-11-11 at the user's request. Nothing here is implemented yet. Build order and estimates are at the end.

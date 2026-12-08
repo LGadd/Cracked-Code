@@ -189,6 +189,7 @@ REPLAN = ("[PLAN] Step {n} is blocked: {why}. Rewrite the steps that are not don
 EDIT = ("[PLAN edit] The user wants the plan changed: {ask}\nSend the whole plan again with that change, in the same format "
         "(`- [ ] 1. ... | files: ... | check: ...`), keeping `[x]` on steps already done. No tool calls.\n\nThe plan now:\n{plan}")
 WRONG = "PLAN WRONG:"  # the model's way to stop the run when it finds the plan no longer fits
+ALL_DONE = "PLAN DONE"  # the model's way to say an earlier step already did every step left: the rest are ticked
 CHECK_FAILED = ("[PLAN check failed] `{check}` exited {code}:\n{output}\nStep {n} is not done yet. Fix it, then reply "
                 "in one line saying what you did.")
 FINAL = ("[PLAN complete] All {total} steps are ticked. Checks run again: {checks}. Goal: {goal}\nCompare the work against "
@@ -214,7 +215,8 @@ def step_message(plan: Plan, i: int, ledger: str = "") -> str:
                 if n - 1 > i and t.mark == " "), " This is the last step.")
     text = (f"[PLAN step {i + 1} of {total}] Goal: {plan.goal}\nDone: {done}\nNOW: {i + 1}. {s.text}{files}\n"
             f"Finish line: {finish} Then reply in one line saying what you did. If this step is already done, reply in one "
-            f"line saying so; don't re-run checks the harness runs.{nxt} If you find the plan itself no "
+            f"line saying so; don't re-run checks the harness runs. If this step AND every later one are already done, reply "
+            f"starting with `{ALL_DONE}` and one line saying so: the harness ticks the rest and runs their checks.{nxt} If you find the plan itself no "
             f"longer fits (not just this step being hard), reply starting with `{WRONG} <why>` instead.")
     if s.mark == "!":
         text += "\nThis step was tried before and got stuck; it may be partly done already: check first."

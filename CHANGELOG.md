@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.11 (2026-12-08)
+
+- **Sub-agents (beta, off by default).** `/subagents on` (config `subagents`) lets the model send 1 to 4 helper
+  agents at once with the new `spawn_agents` tool. Each helper has its own fresh context and 20 turns, then reports
+  back. Off, the tool is not offered and the system prompt is unchanged, so it costs no tokens.
+  - A plain question goes to a **read-only** helper.
+  - In Fuck It Mode a task can name its files: that helper may write only those, no file goes to two helpers, a
+    shell command that looks like a write is refused, and each report lists the files that changed.
+  - Each helper is listed under the modes: running with its time, then done or failed. `/subagents clear` empties
+    the list once they have all finished.
+  - Limits are in `docs/gotchas.md`: writers are fenced by tool, not by a sandbox.
+- **Plans: `PLAN DONE`.** A step can answer `PLAN DONE` when it, or an earlier step, already did every step left.
+  The harness ticks the rest without a turn each. Their checks still run at the end, so a false claim is caught.
+- **New setting `plan_step_turns`** (default 25, `-1` = no limit): the model round trips one plan step gets before
+  it counts as stuck. It was a fixed 25.
+- **Fix:** a plan step that hit that limit said `out of turns (max_turns=25)` even with `max_turns = -1`. It now
+  says `out of turns (plan_step_turns=25)`.
+- **Fix:** a plan check that exits 126 (it tried to run a data file, like `assets/x.png exists`) is dropped and
+  the step counts as done. Before, it blocked a finished step until the plan paused.
+
 ## 0.1.10 (2026-11-30)
 
 - **`crack-a-skill` names its result `cracked-<name>`**: cracking `frontend-design` saves `cracked-frontend-design`

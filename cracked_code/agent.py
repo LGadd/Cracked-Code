@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import dataclasses
 import itertools
 import os
 import json
@@ -10,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import config, plan, safety, tools, ui
@@ -229,7 +232,7 @@ def assistant_message(reply) -> dict:
 
 
 def run(llm, messages: list[dict], ctx: tools.Ctx, max_turns: int = -1, out=None,
-        context: int = 262144, compact_at: float = 0.4) -> str:
+        context: int = 262144, compact_at: float = 0.4, limit: str = "max_turns") -> str:
     """Send messages, execute every tool call the model asks for, repeat until it stops.
 
     max_turns < 1 means no limit: the model finishing, loop detection or Esc / Ctrl-C ends the task.
@@ -243,7 +246,7 @@ def run(llm, messages: list[dict], ctx: tools.Ctx, max_turns: int = -1, out=None
         _ledger_ask(ctx, _text(task).split(INVESTIGATE)[0].split(plan.RESEARCH_HEAD)[0])
         ctx.task = stats["task"]
     try:
-        answer = _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats)
+        answer = _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats, limit)
     except BaseException as e:
         repair(messages, by_user=isinstance(e, KeyboardInterrupt))
         raise
@@ -263,7 +266,6 @@ def run(llm, messages: list[dict], ctx: tools.Ctx, max_turns: int = -1, out=None
 # ---------------------------------------------------------------- plan mode (docs/plan-mode.md)
 PLAN_HANDOFF = "[harness: a checklist was made; the harness walks the model through it]"
 AUTO_CHECKLIST_AT = 8  # turns into a task with no checklist before auto_checklist asks for one
-STEP_TURNS = 25        # model round trips a plan step gets before it counts as stuck
 CHECK_TRIES = 3        # failed checks before a step is blocked
 CHECK_TIMEOUT = 600    # seconds a step's check may run
 
@@ -315,7 +317,7 @@ def run_plan(llm, messages: list[dict], ctx: tools.Ctx, out=None, context: int =
             messages.append({"role": "user", "content": plan.step_message(p, i, ledger(ctx) if ctx.locked else "")})
             answer, why = "", ""
             for attempt in range(1, CHECK_TRIES + 1):
-                answer = run(llm, messages, ctx, STEP_TURNS, out, context, compact_at)
+                answer = run(llm, messages, ctx, ctx.step_turns, out, context, compact_at, limit="plan_step_turns")
                 if ctx.plan_handoff or ctx.backgrounded is not None or answer.startswith(HANDED_BACK_PREFIX):
                     break
                 if ctx.stopped:
@@ -360,6 +362,14 @@ def run_plan(llm, messages: list[dict], ctx: tools.Ctx, out=None, context: int =
                 say(f". plan: rewrote the steps from {i + 1} (Fuck It mode: carrying on)")
                 continue
             s.mark, s.result = "x", _first_line(answer)[:160] or "done"
+            if answer.lstrip().upper().startswith(plan.ALL_DONE):
+                # An earlier step did the rest (seen on jamie-pi 2026-12-05: step 1 did all 4, then 3 turns said "already done").
+                # The completion below runs every ticked step's check again, so a wrong claim still shows.
+                rest = [t for t in p.steps if t.mark == " "]
+                for t in rest:
+                    t.mark, t.result = "x", f"already done (step {i + 1} said {plan.ALL_DONE})"
+                if rest:
+                    say(f". plan: step {i + 1} says the rest is already done; ticked {len(rest)} more")
             plan.save(ctx.workspace, p)
             say(f". plan step {i + 1}/{len(p.steps)} done")
             if p.mode == "manual" and p.current() is not None:
@@ -382,7 +392,7 @@ def run_plan(llm, messages: list[dict], ctx: tools.Ctx, out=None, context: int =
             total=len(p.steps), checks=", ".join(results) or "none", goal=p.goal)})
         auto, ctx.auto_checklist = ctx.auto_checklist, False  # its turn count starts again: no second checklist
         try:
-            return run(llm, messages, ctx, STEP_TURNS, out, context, compact_at)
+            return run(llm, messages, ctx, ctx.step_turns, out, context, compact_at, limit="plan_step_turns")
         finally:
             ctx.auto_checklist = auto
     finally:
@@ -496,7 +506,7 @@ def repair(messages: list[dict], by_user: bool = True) -> None:
         messages.append({"role": "assistant", "content": INTERRUPTED_REPLY if by_user else FAILED_REPLY})
 
 
-def _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats) -> str:
+def _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats, limit="max_turns") -> str:
     out = out or sys.stdout
     tty = out is sys.stdout and ui.ON  # colour terminal: compact lines + live spinner; else the plain lines the dashboard parses
 
@@ -509,6 +519,7 @@ def _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats) -> str
             line.startswith(". snapshot ") and not line.startswith(". snapshot failed"))
         ui.out(ui.line(line), "detail" if detail else "all")
 
+    ctx.llm = llm  # spawn_agents needs the model
     ncalls = 0
 
     recent: list[str] = []
@@ -519,7 +530,7 @@ def _loop(llm, messages, ctx, max_turns, out, context, compact_at, stats) -> str
     empties = 0
     nudged = False
     calm = False  # the last turn changed or ran something and nothing failed: the next one needs little thinking
-    stop_why = f"out of turns (max_turns={max_turns})"
+    stop_why = f"out of turns ({limit}={max_turns})"  # limit names the config key, so a plan step's stop is not read as max_turns
     told = ctx.guard.investigate  # repl.run_task added INVESTIGATE to the task when the mode was on at the start
     anchor_now = False  # LOCKED IN: restate the ledger on the turn after a compaction
     snap, ctx.snapped = not ctx.snapped, False
@@ -943,3 +954,146 @@ def _ask_user(ctx: tools.Ctx, why: str) -> str:
 def _preview(arguments: str, width: int = 160) -> str:
     flat = " ".join(arguments.split())
     return flat if len(flat) <= width else flat[:width] + "..."
+
+
+# ---------------------------------------------------------------- sub-agents (spawn_agents)
+SUB_MAX = 4     # helpers per call
+SUB_TURNS = 20  # round trips a helper gets before it must report
+SUB_READ = "you are a read-only helper for another agent. Nothing can be written"
+SUB_WRITE = ("you are a helper for another agent, working at the same time as other helpers. You may change ONLY "
+             "these files: {files}. Every other file is someone else's: read it, never change it. No shell command "
+             "that writes")
+SUB_TASK = "{task}\n\n[harness: {role}. Finish with a short report: what you found or changed, with file:line, no plans.]"
+SUB_OFF = ("spawn_agents", "todo_write", "delete_file")  # no recursion, no plan handoff, deletes always ask a person
+NOT_YOURS = "ERROR: {path} is not one of your files ({files}). Report the change it needs instead."
+SHELL_WRITE = "ERROR: helpers do not run shell commands that write. Change your files with the edit tools."
+
+
+def _subagent(ctx: tools.Ctx, task: str, files: list[str]) -> str:
+    """One helper: its own conversation and a quiet model copy, nothing on the live terminal line (that is why it does
+    not reuse _loop). Anything that would ask the user is refused, not asked from a thread. With `files` it may write
+    those files and nothing else; without, it is read only (investigate mode)."""
+    llm = copy.copy(ctx.llm)
+    llm.on_delta = None
+    guard = copy.copy(ctx.guard)
+    guard.investigate, guard.assume_yes, guard.always = not files, bool(files), set()
+    # only what Fuck It Mode approves without asking; anything that would ask (deletes, writes outside) is no
+    guard.allow = lambda *a, always_ask=False, even_fuck_it=False, **k: guard.assume_yes and not (always_ask or even_fuck_it)
+    child = dataclasses.replace(ctx, guard=guard, plan=None, pending_images=[], fold=False, llm=None,
+                                ledger={"asks": [], "errors": [], "files": []})
+    mine = {str(guard.resolve(f)) for f in files}
+    off = SUB_OFF if files else (*SUB_OFF, *tools.WRITERS)
+    toolset = [s for s in tools.schemas(ctx.vision, web=not ctx.incognito) if s["function"]["name"] not in off]
+    role = SUB_WRITE.format(files=", ".join(files)) if files else SUB_READ
+    messages = [{"role": "system", "content": SYSTEM.format(workspace=ctx.workspace, narrate="")},
+                {"role": "user", "content": SUB_TASK.format(task=task, role=role)}]
+    def state(f: str):
+        p = guard.resolve(f)
+        return p.read_bytes() if p.is_file() else None
+    before = {f: state(f) for f in files}
+
+    def run_call(c) -> str:
+        if c.name in off:
+            return "ERROR: not available to a helper"
+        if files and c.name in tools.WRITERS:
+            path = str(_arg(c.arguments, "path") or "")
+            if str(guard.resolve(path)) not in mine:
+                return NOT_YOURS.format(path=path, files=", ".join(files))
+            return tools.call(child, c.name, c.arguments)
+        if files and c.name == "run_shell" and plan.looks_like_write(str(_arg(c.arguments, "command") or "")):
+            return SHELL_WRITE
+        return tools.call(child, c.name, c.arguments)
+
+    try:
+        for _ in range(SUB_TURNS):
+            reply = llm.chat(messages, toolset)
+            messages.append(assistant_message(reply))
+            if not reply.calls:
+                report = reply.text or "(no report)"
+                break
+            for c in reply.calls:
+                messages.append(tools.attach_pending(child, run_call(c), c.id))
+        else:
+            messages.append({"role": "user", "content": "[harness: out of turns. Report what you found now.]"})
+            report = text_only(llm, messages, toolset).text or "(no report)"
+    except Exception as e:  # one failed helper never sinks the others
+        report = f"ERROR: {type(e).__name__}: {e}"
+    if files:  # the harness compares the files themselves, so the list holds however they were written
+        # shortcut: a shell command running a script (python3 x.py) can still write a file the helper does not own;
+        # plan.looks_like_write only sees redirects and known writers. Upgrade: a sandbox (bwrap) per helper.
+        changed = [f for f in files if state(f) != before[f]]
+        report += f"\n[files changed: {', '.join(changed) or 'none'}]"
+    return report
+
+
+def _job(t) -> tuple[str, list[str]]:
+    """A task as sent: a plain string (read only) or {"task": ..., "files": [...]} (may write those files)."""
+    if isinstance(t, dict):
+        return str(t.get("task", "")).strip(), [str(f) for f in t.get("files") or [] if str(f).strip()]
+    return str(t).strip(), []
+
+
+def spawn_agents(ctx: tools.Ctx, tasks: list) -> str:
+    jobs = [j for j in map(_job, tasks if isinstance(tasks, list) else []) if j[0]]
+    if not jobs or len(jobs) > SUB_MAX:
+        return f"ERROR: send 1 to {SUB_MAX} tasks; got {len(jobs)}."
+    if not tools.SUBAGENTS:
+        return "ERROR: sub-agents are off (/subagents on switches them on). Do the work yourself."
+    if ctx.llm is None:
+        return "ERROR: no model to run helpers with."
+    writers = [j for j in jobs if j[1]]
+    if writers and not ctx.guard.assume_yes:
+        return ("ERROR: helpers can only write in Fuck It Mode (their approvals cannot be asked from parallel threads). "
+                "Send the tasks without files to research, and make the changes yourself.")
+    owner: dict[str, int] = {}
+    for i, (_, files) in enumerate(jobs, 1):
+        for f in files:
+            key = str(ctx.guard.resolve(f))
+            if key in owner and owner[key] != i:
+                return f"ERROR: {f} is given to agent {owner[key]} and agent {i}. Each file gets one owner; nothing was run."
+            if ctx.guard.outside(Path(key)):
+                return f"ERROR: {f} is outside the workspace. Helpers only write inside it; nothing was run."
+            owner[key] = i
+    # shortcut: two helpers snapshotting a big (over warn_mb) workspace at once may both skip; the REPL's own
+    # snapshot before the task still covers /undo. Upgrade: a lock in safety.cover if that matters.
+    rows = [{"task": t, "state": "running", "t0": time.monotonic(), "t1": 0.0} for t, _ in jobs]
+    ui.SUBS.extend(rows)  # shown under the modes until /subagents clear
+
+    def run(j, row):
+        report = _subagent(ctx, *j)
+        row["state"], row["t1"] = "failed" if report.startswith("ERROR:") else "done", time.monotonic()
+        return report
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        reports = list(pool.map(run, jobs, rows))
+    text = "\n\n".join(f"## agent {i}: {t}" + (f" (files: {', '.join(f)})" if f else "") + f"\n{r}"
+                       for i, ((t, f), r) in enumerate(zip(jobs, reports), 1))
+    if writers:
+        text += ("\n\n[harness: helpers changed the files listed above at the same time. Check they fit together "
+                 "(names, imports, calls between them) and run the project's tests before you finish.]")
+    return text
+
+
+tools.TOOLS.append(tools.Tool(
+    "spawn_agents",
+    "Run 1 to 4 helper agents at the same time, each with its own fresh context and the read/search/shell/web tools. "
+    "Research: send plain strings; helpers only read and each returns a short report. Use it to look into several "
+    "files, folders or web topics in parallel without filling your own context. "
+    "Parallel edits (Fuck It Mode only): send {\"task\", \"files\"} objects; a helper may change only its own files, "
+    "no file may belong to two helpers, and each report lists the files it changed. Use it when a change splits "
+    "cleanly into separate files; then check the pieces fit and run the tests yourself. Each task must stand alone.",
+    {
+        "type": "object",
+        "properties": {"tasks": {"type": "array", "description": "1 to 4 tasks, one per helper.", "items": {
+            "anyOf": [
+                {"type": "string", "description": "A read-only question."},
+                {"type": "object", "properties": {
+                    "task": {"type": "string", "description": "What to change, self-contained."},
+                    "files": {"type": "array", "items": {"type": "string"},
+                              "description": "The only files this helper may write or create."}},
+                 "required": ["task", "files"]},
+            ]}}},
+        "required": ["tasks"],
+    },
+    spawn_agents,
+))
+tools.BY_NAME["spawn_agents"] = tools.TOOLS[-1]

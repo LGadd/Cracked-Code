@@ -241,7 +241,7 @@ class Live:
         tail = ui.cut(" · ".join(info), max(0, w - ui.cells(ui.CODES.sub("", mode))))  # narrow: cut, never wrap
         numbers = mode + ui.paint(tail, ui.MUTED)
         # shortcut: a resize mid-task can leave a stray row until the next printed line; redraw on SIGWINCH if it bites
-        rows = [status, numbers, *self._box(w)]
+        rows = [status, numbers, *ui.subs_lines(w), *self._box(w)]
         self.out.write(self._erase() + "\n".join(rows))
         self.drawn = len(rows)
         self.out.flush()
@@ -317,7 +317,7 @@ class Live:
         word, _, arg = self.typed.strip().partition(" ")
         if word == "/jobs":  # answered now, not queued: a stuck command blocks the queue
             ui.out(ui.paint(tools.jobs_command(arg), ui.INK2))
-        elif word in ui.MODE_CMDS:  # /lockedin, /oneshot, /autochecklist, /incognito: switched now, the model's next turn sees it
+        elif word in ui.MODE_CMDS:  # /lockedin, /oneshot, /autochecklist, /incognito, /subagents: switched now, the model's next turn sees it
             ui.out(ui.MODE_CMDS[word](arg))
         elif self.typed.strip():
             self.queue.append(self.typed.strip())

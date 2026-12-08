@@ -437,7 +437,28 @@ PASS edit: 4 turns, 3 calls in 10.8s, 4678 tokens
 No wrong tool, no hallucinated call, no stuck loop in any run. The `web` check used all
 8 turns and 21 879 tokens because DuckDuckGo kept returning `no results`; see gotchas.
 
+## Sub-agents (added 2026-12-05, beta: off by default, being tested)
+
+- **`/subagents on|off`** (config `subagents`, `tools.SUBAGENTS`): when off, `spawn_agents` is not in the tool list
+  and the system prompt is unchanged, so it costs nothing. Shown as SUBAGENTS in `Repl.modes()`.
+- **`spawn_agents(tasks)`** (`agent.py`): 1 to 4 (`SUB_MAX`) helpers in a `ThreadPoolExecutor`. Each `_subagent` gets
+  a copy of the model with no streaming, its own conversation (the same `SYSTEM`, no narration) and 20 turns
+  (`SUB_TURNS`), then must report. One helper failing returns `ERROR: ...` for that one only.
+- **Read only** (a plain string task): the guard is in investigate mode and every write tool is taken away.
+- **Writers** (`{"task", "files"}`, Fuck It Mode only, because a helper thread can't ask approvals): a helper may
+  write only its own files (`NOT_YOURS` otherwise), a shell command that looks like a write is refused, a file
+  given to two helpers or outside the workspace refuses the whole call before anything runs. The harness compares
+  each owned file before and after and adds `[files changed: ...]` to the report; with writers, the main model
+  is told to check the pieces fit and run the tests.
+- Helpers never get `spawn_agents`, `todo_write` or `delete_file`.
+- **Reports** stay in the conversation up to 64,000 characters (other tools spill at 6,000).
+- **The list** (`ui.SUBS`, `ui.subs_lines`): one row per helper under the modes, in the live footer
+  (`Live._draw`) and in the status bar at `>_` (`Repl.status`): `◐ running` with its time, `✓ done`, `✗ failed`
+  (the report starts with `ERROR:`), then the task cut to fit. New spawns add rows; `/subagents clear`
+  (`ui.clear_subs`, through `Repl.switch`, so it also works mid-task) empties it, but not while one runs.
+- Test plan and results: `../experiments/2026-12-05-cracked-subagents.md`. Limits: `gotchas.md` § Safety limits.
+
 ## Not implemented in v0.1
 
-Session resume, sub-agents, MCP, a text/XML fallback parser, and any refusal layer. Deliberately — see
+Session resume (since added), sub-agents (since added, 2026-12-05), MCP, a text/XML fallback parser, and any refusal layer. Deliberately — see
 `roadmap.md` "Explicitly not planned".

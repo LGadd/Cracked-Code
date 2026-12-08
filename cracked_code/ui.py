@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 import threading
+import time
 import unicodedata
 import urllib.parse
 import urllib.request
@@ -73,6 +74,7 @@ CHOOSE = None        # choose()'s arrow-key menu; the REPL swaps in prompt.choos
 PROMPT = ">_ "        # where you type: the REPL prompt and the box mid-task (was "you> " until 2026-11-12)
 MODES = None          # () -> {"LOCKED IN": bool, "ONE SHOT": bool, "AUTO CHECKLIST": bool, "INCOGNITO": bool}: the REPL sets it
 MODE_CMDS: dict = {}  # "/lockedin" -> fn(arg) -> message: the switches, also typed mid-task
+SUBS: list[dict] = []  # the helpers spawn_agents sent this session: {"task", "state" running|done|failed, "t0", "t1"}; /subagents clear empties it
 LIVE = None           # live.Live while a task runs in a colour terminal: the spinner line and mid-task keys
 # Everything the colour terminal printed this session, as (kind, text): "all" always shows, "detail"
 # only expanded, "compact" only collapsed. Ctrl+O clears the screen and replays it in the other view.
@@ -115,6 +117,29 @@ def modes_text(modes: dict) -> str:
         return " · ".join(f"{name} {'on' if on else 'off'}" for name, on in modes.items())
     return "  ".join(paint(f"● {name}", NEON, bold=True) if on else paint(f"○ {name.lower()}", MUTED)
                      for name, on in modes.items())
+
+
+def subs_lines(width: int = 0) -> list[str]:
+    """One row per helper under the modes: running (with its time so far), done or failed, then the task."""
+    rows = []
+    for i, a in enumerate(SUBS, 1):
+        secs = (a["t1"] or time.monotonic()) - a["t0"]
+        mark, rgb = {"running": ("◐", AMBER), "done": ("✓", NEON), "failed": ("✗", CRIT)}[a["state"]]
+        head = f"  {mark} agent {i} {a['state']} {took(secs)}  "
+        task = " ".join(a["task"].split())
+        if width:
+            task = cut(task, max(0, width - cells(head) - 1))
+        rows.append(paint(head, rgb, bold=a["state"] == "running") + paint(task, MUTED) if ON else head + task)
+    return rows
+
+
+def clear_subs() -> str:
+    """/subagents clear: empties the list once every helper has finished."""
+    if any(a["state"] == "running" for a in SUBS):
+        return "sub-agents still running: the list clears once they have all finished"
+    n = len(SUBS)
+    SUBS.clear()
+    return f"cleared {n} sub-agent{'s' if n != 1 else ''} from the list" if n else "no sub-agents to clear"
 
 
 def modes_on() -> list[str]:

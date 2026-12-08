@@ -121,8 +121,9 @@ def main(argv: list[str] | None = None) -> int:
     ctx = tools.Ctx(workspace=ws, guard=safety.Guard(ws, assume_yes=args.yes), vision=vision, fold=not cfg["locked_in"], fold_keep=agent.FOLD_KEEP, fold_above=agent.FOLD_ABOVE,
                     think_auto=cfg["auto_think"] and cfg["reasoning_budget"] == 0, locked=cfg["locked_in"],
                     config_mtime=config.path().stat().st_mtime if config.path().exists() else 0.0,
-                    auto_checklist=cfg["auto_checklist"], incognito=args.incognito)
+                    auto_checklist=cfg["auto_checklist"], step_turns=cfg["plan_step_turns"], incognito=args.incognito)
     plan.PRIVATE = args.incognito
+    tools.SUBAGENTS = cfg["subagents"]
     tools.scratch(ws)
     # __pycache__ out of the project (it was left in 53 of 54 benchmark workspaces); every shell and check inherits it
     os.environ.setdefault("PYTHONPYCACHEPREFIX", str(Path(tempfile.gettempdir()) / "cracked-pycache"))
@@ -177,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
                        ("keys", "type a task · /help · Shift+Tab mode · Ctrl+O details · Esc stops · Ctrl-D quits"),
                        ("turns", f"{'no limit' if args.max_turns < 1 else args.max_turns} per task (/turns N to change)"),
                        *([("skills", " · ".join(f"{name} {cost}" for name, cost in session.skills_on) + "   /skills")] if session.skills_on else []),
-                       ("modes", ui.modes_text(session.modes()) + ui.paint("   /lockedin /oneshot /autochecklist /incognito", ui.MUTED))]) + "\n")
+                       ("modes", ui.modes_text(session.modes()) + ui.paint("   /lockedin /oneshot /autochecklist /incognito /subagents", ui.MUTED))]) + "\n")
     if args.resume:
         if path := repl.latest_session(ws):
             session.resume(path)

@@ -47,6 +47,7 @@ Commands
 /lockedin LOCKED IN for long tasks: every ask, failure and changed file survives compaction. on/off, or alone to switch
 /oneshot ONE SHOT: the model makes the change and stops; you test it. on/off, or alone to switch
 /autochecklist a long task with no checklist gets one, walked step by step. on/off, or alone to switch
+/subagents SUBAGENTS: the model may send up to 4 helper agents at once (read only; in Fuck It Mode each may edit only its own files). on/off, or alone to switch; the helpers show under the modes, /subagents clear empties the list once they finish
 /jobs    shell commands running now; /jobs kill N (or all) stops one. Also works mid-task
 /btw Q   a quick side question: answered from the conversation, no tools, not kept
 /skills  switch skills on or off for this folder (Space, then Enter; x deletes one); /skills <name> switches one. A skill is a .md file in ~/.config/cracked/skills (every project) or .cracked/skills (this one). On: sent to the model. Off: costs nothing
@@ -60,8 +61,9 @@ Plans
          /plan skip N · /plan back (un-tick the last step)
          Esc pauses a running plan; mid-task, type "+ something" and Enter to add it as a plan step"""
 COMMANDS = ["/undo", "/diff", "/clear", "/resume", "/context", "/model", "/copy", "/export",
-            "/turns", "/incognito", "/forget", "/lockedin", "/oneshot", "/autochecklist", "/jobs", "/plan", "/btw", "/skills", "/init", "/help", "/quit"]
-SWITCHES = {"/lockedin": "locked_in", "/oneshot": "one_shot", "/autochecklist": "auto_checklist", "/incognito": "incognito"}  # command -> config key
+            "/turns", "/incognito", "/forget", "/lockedin", "/oneshot", "/autochecklist", "/subagents", "/jobs", "/plan", "/btw", "/skills", "/init", "/help", "/quit"]
+SWITCHES = {"/lockedin": "locked_in", "/oneshot": "one_shot", "/autochecklist": "auto_checklist", "/incognito": "incognito",
+            "/subagents": "subagents"}  # command -> config key
 DESCRIBE = dict(ln.split(None, 1) for ln in HELP.splitlines() if ln.startswith("/")) | {"/quit": "quit (the session is saved)"}
 BTW = ("[Side question between tasks. Answer briefly from this conversation and what you know. "
        "No tools. This exchange is not kept.]\n\n{q}")
@@ -311,14 +313,17 @@ class Repl:
     def modes(self) -> dict:
         """The task modes as they are now in this session (the dashboard's switches reach ctx at the next turn)."""
         return {"LOCKED IN": self.ctx.locked, "ONE SHOT": agent.is_one_shot(self.messages[0]["content"]),
-                "AUTO CHECKLIST": self.ctx.auto_checklist, "INCOGNITO": self.ctx.incognito}
+                "AUTO CHECKLIST": self.ctx.auto_checklist, "INCOGNITO": self.ctx.incognito, "SUBAGENTS": tools.SUBAGENTS}
 
     def switch(self, key: str, arg: str) -> str:
-        """/lockedin, /oneshot, /autochecklist, /incognito: on, off, or (no argument) the other way. Applies to this session at
+        """/lockedin, /oneshot, /autochecklist, /incognito, /subagents: on, off, or (no argument) the other way. Applies to this session at
         once and is saved to the config file like the dashboard switch, so new sessions and the dashboard agree."""
-        name = {"locked_in": "LOCKED IN", "one_shot": "ONE SHOT", "auto_checklist": "AUTO CHECKLIST", "incognito": "INCOGNITO"}[key]
+        name = {"locked_in": "LOCKED IN", "one_shot": "ONE SHOT", "auto_checklist": "AUTO CHECKLIST", "incognito": "INCOGNITO",
+                "subagents": "SUBAGENTS"}[key]
         cmd = next(c for c, k in SWITCHES.items() if k == key)
         a = arg.strip().lower()
+        if key == "subagents" and a == "clear":
+            return ui.clear_subs()
         if a not in ("", "on", "off"):
             return ui.paint(f"{cmd} on | off, or {cmd} alone to switch it", ui.AMBER)
         want = (not self.modes()[name]) if not a else a == "on"
@@ -330,6 +335,11 @@ class Repl:
                 notes.append("auto checklist is on too")
         elif key == "auto_checklist":
             self.ctx.auto_checklist = want
+        elif key == "subagents":
+            tools.SUBAGENTS = want
+            notes.append(("the model can send up to 4 helpers at once: read only, or in Fuck It Mode each edits only its own "
+                          "files; the tool list changed, so the next request reads the whole prompt once") if want
+                         else "the model works alone; the tool list changed, so the next request reads the whole prompt once")
         elif key == "incognito":
             self.save()  # turning it on: what came before is saved as usual. Off: marks this conversation private
             self.ctx.incognito = plan.PRIVATE = want
@@ -361,6 +371,9 @@ class Repl:
     def cmd_autochecklist(self, arg: str) -> None:
         ui.out(self.switch("auto_checklist", arg))
 
+    def cmd_subagents(self, arg: str) -> None:
+        ui.out(self.switch("subagents", arg))
+
     def status(self) -> str:
         """The line under `>_`: the task modes (each on or off), then model, context, tasks, session age."""
         mins = int((datetime.datetime.now() - self.started).total_seconds() // 60)
@@ -370,7 +383,8 @@ class Repl:
             f"{'plan' if p.source == 'user' else '☐'} waiting: /plan · ")
         return self.skills_line() + ui.modes_text(self.modes()) + ui.paint(
             f"  │  {shown}{self.model.model} · ctx {100 * self.ctx.usage // self.args.context}% · "
-            f"{tasks} task{'s' if tasks != 1 else ''} · {mins}m · /help", ui.MUTED)
+            f"{tasks} task{'s' if tasks != 1 else ''} · {mins}m · /help", ui.MUTED) + "".join(
+            "\n" + row for row in ui.subs_lines(shutil.get_terminal_size((100, 20)).columns - 1))
 
     def skills_line(self) -> str:
         """The line above the modes: the skills that are on, each with its rough token cost. None on: no line."""

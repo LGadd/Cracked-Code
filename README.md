@@ -78,7 +78,7 @@ rule, *don't wreck the work*, and three mechanical safeties so that damage is al
 pipx install cracked-code        # or: uv tool install cracked-code
 ```
 
-Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.10`.
+Before it is on PyPI, or for a fixed version: `uv tool install git+https://github.com/LGadd/Cracked-Code.git@v0.1.11`.
 Windows: see [docs/windows.md](docs/windows.md). From a checkout: `uv venv .venv && uv pip install --python .venv/bin/python -e .`, then `.venv/bin/cracked`.
 
 ## 60-second start
@@ -147,6 +147,7 @@ to stop and correct a task instead).
 | `/init` | draft a `CRACKED.md` (project instructions) from the repo |
 | `/skills` | switch skills on or off for this folder, or delete one (see [Skills](#skills)) |
 | `/lockedin`, `/oneshot`, `/autochecklist` | switch the task modes below: `on`, `off`, or alone to flip it. Works mid-task too |
+| `/subagents` | beta: let the model send up to 4 helper agents at once (see the modes below). `/subagents clear` empties their list |
 | `/incognito` | a private conversation: nothing about it is written to disk, and web tools and Telegram pings are off (see the modes below) |
 | `/forget` | clear the prompt history (the lines Up and Ctrl+R find, saved across sessions) |
 | `/model` | list the server's models, or `/model <id>` to switch for this session |
@@ -191,6 +192,10 @@ You can always see where they stand: the startup banner and the bar under the pr
   Telegram pings. Like the other modes it is saved, so new sessions start in it until you type `/incognito off`.
   Turning it off does not save the incognito turns: `/clear` starts a conversation that is saved again.
   Still written: the file snapshots `/undo` needs, the files the model creates, and `/export` when you ask for it.
+- **SUBAGENTS** (`subagents = true`, **beta, off by default**, since v0.1.11): the model may send 1 to 4 helper agents at
+  once, each with its own fresh context, and gets their reports back. A plain question goes to a read-only helper.
+  In Fuck It Mode a task can name its files: that helper may write only those, and no file goes to two helpers.
+  Each helper is listed under the modes as running, done or failed. Off, it costs no tokens.
 
 ### Images
 
@@ -237,6 +242,7 @@ All of them, with defaults, are in [docs/setup.md](docs/setup.md). The ones peop
 | `warn_mb` | `1024` | a bigger folder is not snapshotted whole, only the files edited and the folders shell commands name; 0 = no limit |
 | `auto_think` | `true` | thinking at medium effort, capped per turn; `false` = the model's own default |
 | `max_turns` | `-1` | model round trips per task; -1 = no limit |
+| `plan_step_turns` | `25` | model round trips one plan step gets before it counts as stuck; -1 = no limit |
 
 ## Project instructions: CRACKED.md
 
@@ -345,6 +351,7 @@ A skill is instructions the model will follow: read one from the internet before
 | `run_shell` | run a command in the workspace: exit code + output, long output spills to a file |
 | `see_image` | look at an image (offered only when images are on: see [Images](#images)) |
 | `web_search` / `web_fetch` | DuckDuckGo search and URL fetch, no API keys |
+| `spawn_agents` | send 1 to 4 helper agents at once (offered only when `/subagents` is on) |
 | `todo_write` | the model's checklist for a task of 3 or more steps; the harness then walks it through one step at a time |
 
 Anything else (git, compilers, curl, python) goes through `run_shell`, so the tool set stays small.

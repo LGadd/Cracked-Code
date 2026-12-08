@@ -18,6 +18,7 @@ DEFAULTS = {
     "model": "",           # "" = the model the server is serving, when it serves exactly one (Strata does)
     "api_key_env": "",     # name of the env var that holds the API key (e.g. NVIDIA_API_KEY), sent as a Bearer token; "" = no key (local servers)
     "max_turns": -1,       # model round trips per task; -1 = no limit
+    "plan_step_turns": 25,  # model round trips one plan step gets before it counts as stuck (separate from max_turns); -1 = no limit
     "max_tokens": 16384,   # per reply; reasoning counts against it (4000 cut replies off, 2026-11-02)
     "context": 0,          # window the harness budgets for; 0 = what the server reports (Strata does), else 262144.
                            # A value above the server's own window is lowered to it
@@ -29,6 +30,7 @@ DEFAULTS = {
     "one_shot": False,     # ONE SHOT: the model makes the change and stops without running tests or checks, you test it; /oneshot switches it mid-session
     "incognito": False,    # /incognito: nothing about the conversation is written to disk, web tools and Telegram off; stays on in new sessions until /incognito off
     "auto_checklist": True,   # on by default since 2026-11-28 (benchmark: same median time, fewer tokens, steadier); a long task with no checklist (8 turns, or after a compaction) gets one, walked step by step; LOCKED IN's switch turns it on
+    "subagents": False,    # /subagents: the model may send 1-4 helper agents at once (spawn_agents); read only, or each writes only its own files in Fuck It Mode
     "compact_at": 0.4,     # auto-compact at this share of context
     "warn_mb": 1024,       # a bigger workspace (or ~) is not snapshotted whole: only the files edited and the folders shell commands name; 0 = no limit
     "narrate": False,      # ask for one "what I'm doing" line per turn (~15-25 tokens each); false = tool lines only

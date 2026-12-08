@@ -46,6 +46,11 @@ Qwen3.8-Flash-Next IQ3_S on Strata, RTX 5070 Ti).
 
 ## Safety limits (know these, they are real)
 
+- **Sub-agent writers are fenced by tool, not by sandbox** (2026-12-05, beta). A helper's edit tools only
+  touch its own files and shell commands that look like writes are refused, but a shell command that runs a
+  script (`python3 x.py`) can still write anywhere the user can. Two helpers snapshotting a workspace over
+  `warn_mb` at once may both skip (the snapshot before the task still covers `/undo`). Writers need Fuck It
+  Mode because a helper thread can't ask you anything. Esc during a spawn is untested.
 - **The deny-list is substring matching.** A compound command is blocked *wholesale* if a
   blocked pattern appears anywhere in it — observed: a long `echo …; rm -rf /; echo …`
   probe was refused entirely. Also, short keywords can false-positive on filenames

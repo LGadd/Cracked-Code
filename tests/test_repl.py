@@ -187,13 +187,49 @@ class Commands(unittest.TestCase):
             self.assertIn("auto_checklist = false", cfg.read_text())
             self.r.switch("one_shot", "on")
             self.assertTrue(agent.is_one_shot(self.msgs[0]["content"]))
-            self.assertEqual(self.r.modes(), {"LOCKED IN": True, "ONE SHOT": True, "AUTO CHECKLIST": False, "INCOGNITO": False})
+            self.assertEqual(self.r.modes(), {"LOCKED IN": True, "ONE SHOT": True, "AUTO CHECKLIST": False, "INCOGNITO": False,
+                                             "SUBAGENTS": False})
             self.r.switch("one_shot", "off")
             self.assertEqual(self.msgs[0]["content"], agent.SYSTEM)  # back exactly as it was
             self.assertIn("on | off", self.r.switch("locked_in", "maybe"))
             self.assertTrue(self.r.ctx.locked)  # a bad argument changes nothing
         self.assertIn("LOCKED IN on · ONE SHOT off · AUTO CHECKLIST off", ui.modes_text(self.r.modes()))
         self.assertIn("●", ui.modes_text.__doc__)
+
+    def test_subagents_switch_offers_the_tool_saves_and_shows(self):
+        """2026-12-05: /subagents on|off, a saved mode shown with the others; off = the tool is not even offered."""
+        cfg = self.ws / "config.toml"
+        cfg.write_text('model = "keep-me"\n')
+        names = lambda: {s["function"]["name"] for s in tools.schemas()}
+        try:
+            with mock.patch.dict(os.environ, {"HARNESS_CONFIG": str(cfg)}):
+                self.assertNotIn("spawn_agents", names())
+                said = self.r.switch("subagents", "on")
+                self.assertIn("SUBAGENTS on", said)
+                self.assertTrue(self.r.modes()["SUBAGENTS"])
+                self.assertIn("spawn_agents", names())
+                self.assertIn("subagents = true", cfg.read_text())
+                self.r.switch("subagents", "")  # alone: the other way
+                self.assertNotIn("spawn_agents", names())
+                self.assertIn("subagents = false", cfg.read_text())
+                ctx = self.r.ctx
+                ctx.llm = object()
+                self.assertIn("/subagents on", tools.call(ctx, "spawn_agents", '{"tasks": ["x"]}'))  # called anyway: refused
+            self.assertIn("SUBAGENTS off", ui.modes_text(self.r.modes()))
+        finally:
+            tools.SUBAGENTS = False
+
+    def test_subagent_list_shows_under_the_modes_and_clears(self):
+        ui.SUBS[:] = [{"task": "audit the tests", "state": "done", "t0": 0.0, "t1": 12.0}]
+        try:
+            modes_row, row = self.r.status().split("\n")[-2:]
+            self.assertIn("ONE SHOT", modes_row)
+            self.assertIn("agent 1 done 12s", row)
+            self.assertIn("audit the tests", row)
+            self.assertIn("cleared 1", self.r.switch("subagents", "clear"))  # no config write, no mode change
+            self.assertNotIn("agent 1", self.r.status())
+        finally:
+            ui.SUBS.clear()
 
     @unittest.skipIf(prompt is None, "prompt_toolkit not installed")
     def test_incognito_writes_nothing_about_the_conversation(self):

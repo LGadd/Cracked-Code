@@ -682,3 +682,187 @@ class OneShotSwitch(unittest.TestCase):
         self.assertFalse(agent.is_one_shot(agent.SYSTEM))
         self.assertEqual(agent.one_shot(on, True), on)  # already on: unchanged
         self.assertEqual(agent.one_shot(on, False), agent.SYSTEM)
+
+
+def _reply(text=None, calls=None):
+    return llm.Reply(text=text, calls=calls or [], finish="tool_calls" if calls else "stop")
+
+
+class SpawnAgents(unittest.TestCase):
+    """spawn_agents: read-only helpers in parallel threads, each with its own conversation."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = Path(self.tmp.name)
+        self.ctx = ctx_for(self.ws)
+        tools.SUBAGENTS = True
+
+    def tearDown(self):
+        tools.SUBAGENTS = False
+        ui.SUBS.clear()
+        self.tmp.cleanup()
+
+    def spawn(self, chat, tasks):
+        self.ctx.llm = SimpleNamespace(chat=chat, on_delta=None)
+        return agent.spawn_agents(self.ctx, tasks)
+
+    def test_each_task_gets_its_own_helper_and_report(self):
+        (self.ws / "a.txt").write_text("alpha")
+        seen, lock = [], threading.Lock()
+
+        def chat(messages, schemas):
+            task = messages[1]["content"].split("\n")[0]
+            with lock:
+                seen.append((task, len(messages)))
+            if task == "read a" and messages[-1]["role"] == "user":
+                return _reply(calls=[call("c1", "read_file", {"path": "a.txt"})])
+            return _reply(text=f"report for {task}: {messages[-1]['content'][:80]}")
+
+        out = self.spawn(chat, ["read a", "say hi"])
+        self.assertIn("## agent 1: read a", out)
+        self.assertIn("alpha", out)  # the helper's read_file result reached its own conversation
+        self.assertIn("## agent 2: say hi\nreport for say hi", out)
+        self.assertNotIn("alpha", out.split("## agent 2")[1])
+
+    def test_the_list_under_the_modes_shows_running_then_finished_and_clears(self):
+        """2026-12-05: each helper is listed under the modes, running while it works, then done or failed."""
+        rows_mid = []
+
+        def chat(messages, schemas):
+            rows_mid.append([a["state"] for a in ui.SUBS])
+            if "boom" in messages[1]["content"]:
+                raise RuntimeError("down")
+            return _reply(text="ok")
+
+        self.spawn(chat, ["look", "boom"])
+        self.assertTrue(all(r == ["running", "running"] or "running" in r for r in rows_mid))  # seen as running mid-run
+        self.assertEqual([a["state"] for a in ui.SUBS], ["done", "failed"])
+        lines = "\n".join(ui.subs_lines(80))
+        self.assertIn("agent 1 done", lines)
+        self.assertIn("agent 2 failed", lines)
+        self.assertIn("boom", lines)
+        ui.SUBS[0]["state"] = "running"
+        self.assertIn("still running", ui.clear_subs())  # not while one works
+        self.assertEqual(len(ui.SUBS), 2)
+        ui.SUBS[0]["state"] = "done"
+        self.assertIn("cleared 2", ui.clear_subs())
+        self.assertEqual(ui.SUBS, [])
+
+    def test_helpers_cannot_write_or_recurse(self):
+        schemas_seen = []
+
+        def chat(messages, schemas):
+            schemas_seen.append({s["function"]["name"] for s in schemas})
+            if messages[-1]["role"] == "user":
+                return _reply(calls=[call("w", "write_file", {"path": "x.txt", "content": "no"}),
+                                        call("s", "spawn_agents", {"tasks": ["again"]}),
+                                         call("r", "run_shell", {"command": "echo no > y.txt"})])
+            return _reply(text=" | ".join(m["content"] for m in messages if m["role"] == "tool"))
+
+        out = self.spawn(chat, ["try to write"])
+        self.assertFalse((self.ws / "x.txt").exists())
+        self.assertFalse((self.ws / "y.txt").exists())
+        self.assertIn("DENIED", out)  # a shell write is refused, not asked from a thread
+        self.assertIn("not available to a helper", out)
+        self.assertTrue(all("spawn_agents" not in s and "write_file" not in s for s in schemas_seen))
+
+    def test_helper_that_never_stops_still_reports(self):
+        (self.ws / "a.txt").write_text("x")
+        turns = []
+
+        def chat(messages, schemas):
+            turns.append(1)
+            if "out of turns" in str(messages[-1].get("content")):
+                return _reply(text="final words", calls=[call("z", "read_file", {"path": "a.txt"})])
+            return _reply(calls=[call(f"c{len(turns)}", "read_file", {"path": "a.txt"})])
+
+        with mock.patch.object(agent, "SUB_TURNS", 3):
+            out = self.spawn(chat, ["loop forever"])
+        self.assertEqual(len(turns), 4)
+        self.assertIn("final words", out)
+
+    def test_a_long_report_stays_in_the_conversation(self):
+        report = "finding " * 2000  # 16k chars: far past SPILL_AT, under SPILL_AT_SUB
+        self.ctx.llm = SimpleNamespace(chat=lambda m, s: _reply(text=report), on_delta=None)
+        out = tools.call(self.ctx, "spawn_agents", '{"tasks": ["audit"]}')
+        self.assertIn(report.strip(), out)
+        self.assertNotIn("chars not shown", out)
+        self.assertIn("chars not shown", tools.spill(self.ctx, "x" * (tools.SPILL_AT_SUB + 1), "spawn_agents"))
+
+    def test_too_many_tasks_runs_nothing(self):
+        def chat(messages, schemas):
+            raise AssertionError("no helper should run")
+        self.assertTrue(self.spawn(chat, ["a", "b", "c", "d", "e"]).startswith("ERROR"))
+        self.assertTrue(self.spawn(chat, []).startswith("ERROR"))
+
+    def test_a_failing_helper_does_not_sink_the_others(self):
+        def chat(messages, schemas):
+            if "boom" in messages[1]["content"]:
+                raise OSError("server gone")
+            return _reply(text="fine")
+        out = self.spawn(chat, ["boom", "ok"])
+        self.assertIn("ERROR: OSError: server gone", out)
+        self.assertIn("## agent 2: ok\nfine", out)
+
+    def test_the_loop_hands_its_model_to_the_tool(self):
+        ctx = self.ctx
+        main = StubLLM([_reply(calls=[call("s", "spawn_agents", {"tasks": ["q"]})]), _reply(text="done")])
+        main.replies.insert(1, _reply(text="helper says 42"))  # the helper is a copy of the same stub
+        self.assertEqual(agent.run(main, [{"role": "user", "content": "go"}], ctx, out=io.StringIO()), "done")
+
+    def test_writers_change_only_their_own_files_and_the_harness_lists_them(self):
+        self.ctx.guard.assume_yes = True
+        (self.ws / "shared.py").write_text("x = 1\n")
+        (self.ws / "a.py").write_text("old\n")  # an existing owned file is edited without asking
+
+        def chat(messages, schemas):
+            task = messages[1]["content"].split("\n")[0]
+            if messages[-1]["role"] == "user":
+                mine = "a.py" if task == "make a" else "b.py"
+                return _reply(calls=[call("w1", "write_file", {"path": mine, "content": "ok\n"}),
+                                     call("w2", "write_file", {"path": "shared.py", "content": "mine now"}),
+                                     call("w3", "run_shell", {"command": "echo hi > c.txt"}),
+                                     call("w4", "run_shell", {"command": "cat shared.py"})])
+            return _reply(text=" | ".join(m["content"].split("\n")[0] for m in messages if m["role"] == "tool"))
+
+        out = self.spawn(chat, [{"task": "make a", "files": ["a.py"]}, {"task": "make b", "files": ["b.py"]}])
+        self.assertEqual((self.ws / "a.py").read_text(), "ok\n")
+        self.assertEqual((self.ws / "b.py").read_text(), "ok\n")
+        self.assertEqual((self.ws / "shared.py").read_text(), "x = 1\n")  # nobody owned it
+        self.assertFalse((self.ws / "c.txt").exists())
+        self.assertIn("is not one of your files", out)
+        self.assertIn("helpers do not run shell commands that write", out)
+        self.assertIn("[exit 0]", out)  # a reading shell command still runs
+        self.assertIn("(files: a.py)", out)
+        self.assertIn("[files changed: a.py]", out)
+        self.assertIn("[files changed: b.py]", out)
+        self.assertIn("run the project's tests", out)
+
+    def test_a_file_with_two_owners_runs_nothing(self):
+        self.ctx.guard.assume_yes = True
+
+        def chat(messages, schemas):
+            raise AssertionError("no helper should run")
+        out = self.spawn(chat, [{"task": "a", "files": ["x.py"]}, {"task": "b", "files": ["./x.py"]}])
+        self.assertIn("agent 1 and agent 2", out)
+        self.assertIn("outside the workspace", self.spawn(chat, [{"task": "a", "files": ["/etc/x"]}]))
+
+    def test_writers_need_fuck_it_mode(self):
+        self.ctx.guard.assume_yes = False
+
+        def chat(messages, schemas):
+            raise AssertionError("no helper should run")
+        self.assertIn("Fuck It Mode", self.spawn(chat, [{"task": "a", "files": ["x.py"]}]))
+
+    def test_read_only_helpers_get_no_write_tools_even_in_fuck_it_mode(self):
+        self.ctx.guard.assume_yes = True
+        names = []
+
+        def chat(messages, schemas):
+            names.append({s["function"]["name"] for s in schemas})
+            if messages[-1]["role"] == "user":
+                return _reply(calls=[call("w", "edit_file", {"path": "x.py", "old_string": "a", "new_string": "b"})])
+            return _reply(text=messages[-1]["content"])
+        out = self.spawn(chat, ["just look"])
+        self.assertIn("not available to a helper", out)
+        self.assertNotIn("files changed", out)
+        self.assertTrue(all("write_file" not in n for n in names))
